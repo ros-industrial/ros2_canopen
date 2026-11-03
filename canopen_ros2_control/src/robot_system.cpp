@@ -179,15 +179,42 @@ hardware_interface::CallbackReturn RobotSystem::on_activate(
 hardware_interface::CallbackReturn RobotSystem::on_deactivate(
   const rclcpp_lifecycle::State & previous_state)
 {
+  // Halt every drive, even if halting an earlier one failed.
+  bool halted = true;
   for (auto & data : robot_motor_data_)
   {
-    if (!data.driver->halt_motor())
+    if (!data.driver)
     {
-      RCLCPP_ERROR(robot_system_logger, "Failed to deactivate '%s'", data.joint_name.c_str());
-      return CallbackReturn::FAILURE;
+      RCLCPP_ERROR(robot_system_logger, "No driver for '%s'", data.joint_name.c_str());
+      halted = false;
+      continue;
     }
+    if (data.driver->halt_motor())
+    {
+      continue;
+    }
+    // halt_motor() refuses a drive in Fault; its own fault reaction stops it.
+    const auto state = data.driver->get_state();
+    if (
+      state == ros2_canopen::State402::Fault ||
+      state == ros2_canopen::State402::Fault_Reaction_Active)
+    {
+      RCLCPP_WARN(robot_system_logger, "'%s' is in fault, not halted", data.joint_name.c_str());
+      continue;
+    }
+    // A drive without heartbeat cannot be halted; failing here would keep the system active.
+    if (
+      deactivate_on_heartbeat_timeout_ &&
+      data.driver->get_node_canopen_driver_interface()->heartbeat_lost())
+    {
+      RCLCPP_WARN(
+        robot_system_logger, "Could not halt '%s' without heartbeat", data.joint_name.c_str());
+      continue;
+    }
+    RCLCPP_ERROR(robot_system_logger, "Failed to deactivate '%s'", data.joint_name.c_str());
+    halted = false;
   }
-  return CallbackReturn::SUCCESS;
+  return halted ? CallbackReturn::SUCCESS : CallbackReturn::FAILURE;
 }
 hardware_interface::CallbackReturn RobotSystem::on_cleanup(
   const rclcpp_lifecycle::State & previous_state)

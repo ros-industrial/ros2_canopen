@@ -95,6 +95,11 @@ public:
 
   uint16_t get_mode(uint8_t channel = 0) { return node_canopen_402_driver_->get_mode(channel); }
 
+  ros2_canopen::State402::InternalState get_state(uint8_t channel = 0)
+  {
+    return node_canopen_402_driver_->get_state(channel);
+  }
+
   bool set_operation_mode(uint16_t mode, uint8_t channel = 0)
   {
     return node_canopen_402_driver_->set_operation_mode(mode, channel);
