@@ -4,7 +4,7 @@ This package provides multiple hardware interfaces for testing. Mainly the follo
 
 - canopen_ros2_control/CanopenSystem: A system interface for ProxyDrivers
 - canopen_ros2_control/Cia402System: A system interface for Cia402Drivers
-- canopen_ros2_control/Cia402RobotSystem: A system interface for Cia402Drivers in a robot configuration (under development)
+- canopen_ros2_control/RobotSystem: A system interface for Cia402Drivers in a robot configuration (under development)
 
 
 Robot System Interface
@@ -23,7 +23,7 @@ For each joint in your urdf you can choose the attached CANopen device by using 
 
     <ros2_control name="${name}" type="system">
         <hardware>
-            <plugin>canopen_ros2_control/Cia402RobotSystem</plugin>
+            <plugin>canopen_ros2_control/RobotSystem</plugin>
             <param name="bus_config">[path to bus.yml]</param>
             <param name="master_config">[path to master.dcf]</param>
             <param name="can_interface_name">[can interface to be used]</param>
@@ -42,6 +42,31 @@ For each joint in your urdf you can choose the attached CANopen device by using 
 .. note::
 
     You can find an example for the configuration in the ``canopen_tests`` package under robot_control.
+
+Heartbeat monitoring
+''''''''''''''''''''
+
+CanopenSystem, Cia402System and RobotSystem can react to heartbeat timeouts of their nodes
+(off by default):
+
+.. code-block:: xml
+
+    <hardware>
+        <plugin>canopen_ros2_control/Cia402System</plugin>
+        ...
+        <param name="deactivate_on_heartbeat_timeout">true</param>
+    </hardware>
+
+A timeout is reported after ``heartbeat_multiplier`` (default 3) times ``heartbeat_producer``
+without a heartbeat.
+
+While a node's heartbeat is missing, ``write()`` returns ``DEACTIVATE``, so the
+controller_manager stops the controllers using the system, and activation fails. This is
+cleared when the heartbeat is received again or the node booted again.
+
+Only nodes the master monitors are checked: those with a non-zero ``heartbeat_producer`` in
+the bus.yml, or a non-zero default for object 0x1017 in their EDS. Set ``heartbeat_producer: 0``
+for devices that do not send a heartbeat, otherwise they fail to boot.
 
 
 ROS2 Controllers
