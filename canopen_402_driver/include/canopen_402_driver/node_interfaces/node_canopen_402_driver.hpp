@@ -138,6 +138,15 @@ public:
     return channels_[channel].motor->getMode();
   }
 
+  virtual ros2_canopen::State402::InternalState get_state(uint8_t channel = 0)
+  {
+    if (channel >= channels_.size() || !channels_[channel].motor)
+    {
+      return ros2_canopen::State402::Unknown;
+    }
+    return channels_[channel].motor->getState();
+  }
+
   /**
    * @brief Service Callback to initialise device
    *
