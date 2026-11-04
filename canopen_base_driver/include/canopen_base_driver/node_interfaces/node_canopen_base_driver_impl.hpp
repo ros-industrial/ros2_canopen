@@ -272,26 +272,40 @@ void NodeCanopenBaseDriver<NODETYPE>::add_to_master()
   std::shared_ptr<std::promise<std::shared_ptr<ros2_canopen::LelyDriverBridge>>> prom;
   prom = std::make_shared<std::promise<std::shared_ptr<ros2_canopen::LelyDriverBridge>>>();
   std::future<std::shared_ptr<ros2_canopen::LelyDriverBridge>> f = prom->get_future();
+  // The task must not touch `this`: after a timeout below, the driver may be destroyed before
+  // the event loop runs it.
   this->exec_->post(
-    [this, prom]()
+    [prom, exec = this->exec_, master = this->master_, node_id = this->node_id_,
+     name = std::string(this->node_->get_name()), eds = this->eds_, bin = this->bin_,
+     sdo_timeout = std::chrono::milliseconds(this->sdo_timeout_ms_),
+     boot_timeout = std::chrono::milliseconds(this->boot_timeout_ms_)]()
     {
-      std::scoped_lock<std::mutex> lock(this->driver_mutex_);
-      this->lely_driver_ = std::make_shared<ros2_canopen::LelyDriverBridge>(
-        *(this->exec_), *(this->master_), this->node_id_, this->node_->get_name(), this->eds_,
-        this->bin_, std::chrono::milliseconds(this->sdo_timeout_ms_),
-        std::chrono::milliseconds(this->boot_timeout_ms_));
-      this->driver_ = std::static_pointer_cast<lely::canopen::BasicDriver>(this->lely_driver_);
-      prom->set_value(lely_driver_);
+      // Lely runs posted tasks as noexcept: an exception escaping here terminates the process.
+      try
+      {
+        prom->set_value(std::make_shared<ros2_canopen::LelyDriverBridge>(
+          *exec, *master, node_id, name, eds, bin, sdo_timeout, boot_timeout));
+      }
+      catch (...)
+      {
+        prom->set_exception(std::current_exception());
+      }
     });
 
   auto future_status = f.wait_for(this->non_transmit_timeout_);
   if (future_status != std::future_status::ready)
   {
     RCLCPP_ERROR(this->node_->get_logger(), "Adding timed out.");
+    // The task may still finish; hand our share of its result to the event loop so a late driver
+    // is destroyed there, not on this thread.
+    this->exec_->post([late = std::make_shared<decltype(f)>(std::move(f))]() {});
     throw DriverException("add_to_master: adding timed out");
   }
-  this->lely_driver_ = f.get();
-  this->driver_ = std::static_pointer_cast<lely::canopen::BasicDriver>(this->lely_driver_);
+  {
+    std::scoped_lock<std::mutex> lock(this->driver_mutex_);
+    this->lely_driver_ = f.get();
+    this->driver_ = std::static_pointer_cast<lely::canopen::BasicDriver>(this->lely_driver_);
+  }
   if (!this->lely_driver_->IsReady())
   {
     bool boot_success = false;
