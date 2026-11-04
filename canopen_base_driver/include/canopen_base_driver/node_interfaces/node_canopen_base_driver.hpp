@@ -67,6 +67,8 @@ protected:
 
   virtual void poll_timer_callback();
   void nmt_listener();
+  // Destroys the Lely driver on the event loop; false if that timed out.
+  bool remove_lely_driver();
   virtual void on_nmt(canopen::NmtState nmt_state);
   void rdpo_listener();
   virtual void on_rpdo(COData data);

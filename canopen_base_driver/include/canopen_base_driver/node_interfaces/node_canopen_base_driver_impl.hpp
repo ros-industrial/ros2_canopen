@@ -341,6 +341,9 @@ void NodeCanopenBaseDriver<NODETYPE>::add_to_master()
     }
     if (!boot_success)
     {
+      // The Lely driver must be destroyed on the Lely event loop thread, otherwise
+      // destroying the device container later aborts in ev_fiber_exec_fini().
+      remove_lely_driver();
       throw DriverException(
         std::string("Boot failed after ") + std::to_string(boot_attempts) + " attempts");
     }
@@ -356,18 +359,7 @@ void NodeCanopenBaseDriver<NODETYPE>::add_to_master()
 template <class NODETYPE>
 void NodeCanopenBaseDriver<NODETYPE>::remove_from_master()
 {
-  std::shared_ptr<std::promise<void>> prom = std::make_shared<std::promise<void>>();
-  auto f = prom->get_future();
-  this->exec_->post(
-    [this, prom]()
-    {
-      this->driver_.reset();
-      this->lely_driver_.reset();
-      prom->set_value();
-    });
-
-  auto future_status = f.wait_for(this->non_transmit_timeout_);
-  if (future_status != std::future_status::ready)
+  if (!remove_lely_driver())
   {
     throw DriverException("remove_from_master: removing timed out");
   }
@@ -378,6 +370,30 @@ void NodeCanopenBaseDriver<NODETYPE>::remove_from_master()
       "Removed from master.");
   }
 }
+
+template <class NODETYPE>
+bool NodeCanopenBaseDriver<NODETYPE>::remove_lely_driver()
+{
+  std::shared_ptr<std::promise<void>> prom = std::make_shared<std::promise<void>>();
+  auto f = prom->get_future();
+  std::shared_ptr<lely::canopen::BasicDriver> driver;
+  std::shared_ptr<ros2_canopen::LelyDriverBridge> lely_driver;
+  {
+    std::scoped_lock<std::mutex> lock(this->driver_mutex_);
+    driver = std::move(this->driver_);
+    lely_driver = std::move(this->lely_driver_);
+  }
+  // The task owns the drivers instead of capturing `this`, which may be gone after a timeout.
+  this->exec_->post(
+    [prom, driver = std::move(driver), lely_driver = std::move(lely_driver)]() mutable
+    {
+      driver.reset();
+      lely_driver.reset();
+      prom->set_value();
+    });
+  return f.wait_for(this->non_transmit_timeout_) == std::future_status::ready;
+}
+
 template <class NODETYPE>
 void NodeCanopenBaseDriver<NODETYPE>::nmt_listener()
 {
@@ -386,6 +402,10 @@ void NodeCanopenBaseDriver<NODETYPE>::nmt_listener()
     std::future<lely::canopen::NmtState> f;
     {
       std::scoped_lock<std::mutex> lock(this->driver_mutex_);
+      // deactivate() resets lely_driver_ before joining this thread. An NMT event
+      // arriving in between must not bring the loop back here. activated_ is not checked:
+      // activate() starts this thread before it sets activated_.
+      if (!this->lely_driver_) return;
       f = this->lely_driver_->async_request_nmt();
     }
     while (f.wait_for(this->non_transmit_timeout_) != std::future_status::ready)
@@ -397,7 +417,7 @@ void NodeCanopenBaseDriver<NODETYPE>::nmt_listener()
       auto state = f.get();
       if (nmt_state_cb_)
       {
-        nmt_state_cb_(state, this->lely_driver_->get_id());
+        nmt_state_cb_(state, this->node_id_);
       }
       on_nmt(state);
     }
@@ -452,7 +472,7 @@ void NodeCanopenBaseDriver<NODETYPE>::rdpo_listener()
     {
       if (rpdo_cb_)
       {
-        rpdo_cb_(rpdo, this->lely_driver_->get_id());
+        rpdo_cb_(rpdo, this->node_id_);
       }
       on_rpdo(rpdo);
     }
@@ -477,7 +497,7 @@ void NodeCanopenBaseDriver<NODETYPE>::poll_timer_callback()
     {
       if (emcy_cb_)
       {
-        emcy_cb_(opt.value(), this->lely_driver_->get_id());
+        emcy_cb_(opt.value(), this->node_id_);
       }
       on_emcy(opt.value());
     }
@@ -498,7 +518,7 @@ void NodeCanopenBaseDriver<NODETYPE>::poll_timer_callback()
     {
       if (rpdo_cb_)
       {
-        rpdo_cb_(opt.value(), this->lely_driver_->get_id());
+        rpdo_cb_(opt.value(), this->node_id_);
       }
       on_rpdo(opt.value());
     }
@@ -526,7 +546,7 @@ void NodeCanopenBaseDriver<NODETYPE>::emcy_listener()
     {
       if (emcy_cb_)
       {
-        emcy_cb_(emcy, this->lely_driver_->get_id());
+        emcy_cb_(emcy, this->node_id_);
       }
       on_emcy(emcy);
     }
