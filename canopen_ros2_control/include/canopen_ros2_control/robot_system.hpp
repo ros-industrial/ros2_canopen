@@ -36,7 +36,7 @@ public:
   CANOPEN_ROS2_CONTROL__VISIBILITY_PUBLIC
   RobotSystem() : hardware_interface::SystemInterface() {}
   CANOPEN_ROS2_CONTROL__VISIBILITY_PUBLIC
-  ~RobotSystem() = default;
+  ~RobotSystem() { clean(); }
 
   /**
    * @brief Initialize the hardware interface
