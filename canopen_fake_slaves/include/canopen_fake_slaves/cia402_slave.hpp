@@ -87,6 +87,11 @@ public:
       RCLCPP_INFO(rclcpp::get_logger("cia402_slave"), "Joined interpolated_position_mode thread.");
       profiled_velocity_mode.join();
     }
+    if (cyclic_velocity_mode.joinable())
+    {
+      RCLCPP_INFO(rclcpp::get_logger("cia402_slave"), "Joined cyclic_velocity_mode thread.");
+      cyclic_velocity_mode.join();
+    }
   }
 
 protected:
@@ -418,6 +423,28 @@ protected:
     RCLCPP_INFO(rclcpp::get_logger("cia402_slave"), "Leaving run_profile_velocity_mode");
   }
 
+  void run_cyclic_velocity_mode()
+  {
+    RCLCPP_INFO(rclcpp::get_logger("cia402_slave"), "run_cyclic_velocity_mode");
+    const int ccp_millis = (int)(control_cycle_period * 1000.0);
+    // Integrate in double: re-reading the integer position register every cycle would
+    // truncate velocities below one device unit per cycle to standstill.
+    actual_position = static_cast<int32_t>((*this)[CiaRegister::ActualPosition][0]) / 1000.0;
+    while ((state.load() == InternalState::Operation_Enable) &&
+           (operation_mode.load() == Cyclic_Synchronous_Velocity) && (rclcpp::ok()))
+    {
+      const int32_t target_velocity = (*this)[CiaRegister::TargetVelocity][0];
+      // Stop at the int32 limits of 0x6064, so reversing moves away from them at once.
+      actual_position = std::fmin(
+        std::fmax(actual_position + target_velocity / 1000.0 * control_cycle_period, -2147483.648),
+        2147483.647);
+      (*this)[CiaRegister::ActualVelocity][0] = target_velocity;
+      (*this)[CiaRegister::ActualPosition][0] = to_device_units(actual_position);
+      std::this_thread::sleep_for(std::chrono::milliseconds(ccp_millis));
+    }
+    (*this)[CiaRegister::ActualVelocity][0] = static_cast<int32_t>(0);
+  }
+
   void run_homing_mode()
   {
     bool homed = false;
@@ -672,6 +699,11 @@ protected:
           rclcpp::get_logger("cia402_slave"), "Joined interpolated_position_mode thread.");
         profiled_velocity_mode.join();
       }
+      if (cyclic_velocity_mode.joinable())
+      {
+        RCLCPP_INFO(rclcpp::get_logger("cia402_slave"), "Joined cyclic_velocity_mode thread.");
+        cyclic_velocity_mode.join();
+      }
       old_operation_mode.store(operation_mode.load());
       switch (operation_mode.load())
       {
@@ -690,6 +722,9 @@ protected:
         case Profiled_Velocity:
           start_profile_velocity_mode();
           break;
+        case Cyclic_Synchronous_Velocity:
+          start_sync_vel_mode();
+          break;
         default:
           break;
       }
@@ -699,6 +734,11 @@ protected:
   void start_sync_pos_mode()
   {
     cyclic_position_mode = std::thread(std::bind(&CIA402MockSlave::run_cyclic_position_mode, this));
+  }
+
+  void start_sync_vel_mode()
+  {
+    cyclic_velocity_mode = std::thread(std::bind(&CIA402MockSlave::run_cyclic_velocity_mode, this));
   }
 
   void start_profile_pos_mode()
