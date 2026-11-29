@@ -245,6 +245,12 @@ struct DriveBridge : ros2_canopen::LelyDriverBridge
     std::scoped_lock lock(dictionary_mutex_);
     dictionary_->setVal<uint16_t>(0x6041, 0, sw);
   }
+
+  void set_supported_drive_modes(uint32_t modes)
+  {
+    std::scoped_lock lock(dictionary_mutex_);
+    dictionary_->setVal<uint32_t>(0x6502, 0, modes);
+  }
 };
 
 // Lely builds its PDO maps on an NMT reset; the test master is never started.
@@ -252,6 +258,14 @@ struct Master : lely::canopen::AsyncMaster
 {
   using lely::canopen::AsyncMaster::AsyncMaster;
   using lely::canopen::AsyncMaster::UpdateTpdoMapping;
+};
+
+struct TestMode : ros2_canopen::Mode
+{
+  using ros2_canopen::Mode::Mode;
+  bool start() override { return true; }
+  bool read(const uint16_t &) override { return true; }
+  bool write(OpModeAccesser &) override { return true; }
 };
 
 // Motor402 on a master with a virtual CAN bus; the test plays the drive with drive_reacts().
@@ -339,4 +353,15 @@ TEST_F(Motor402Drive, RecoverResetsAFaultThatReturnsAfterTheReset)
   set_state(S::Fault);
   EXPECT_TRUE(run([this] { return motor_->handleRecover(); }, true));
   EXPECT_EQ(state_, S::Operation_Enable);
+}
+
+// 0x6502 has one bit per mode 1..32: other mode numbers are not supported, even with every
+// bit set (and must not become a negative or too large shift count).
+TEST_F(Motor402Drive, RejectsModesWithoutSupportedDriveModesBit)
+{
+  bridge_->set_supported_drive_modes(0xFFFFFFFF);
+  for (uint16_t mode : {1, 0, 33}) motor_->registerMode<TestMode>(mode, mode);
+  ASSERT_TRUE(run([this] { return motor_->handleInit(); }));
+  EXPECT_TRUE(motor_->isModeSupported(1));
+  for (uint16_t mode : {0, 33}) EXPECT_FALSE(motor_->isModeSupported(mode)) << mode;
 }
