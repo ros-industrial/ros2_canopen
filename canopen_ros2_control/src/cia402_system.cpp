@@ -322,8 +322,14 @@ hardware_interface::return_type Cia402System::write(
     // tpdo data one shot mechanism
     if (it->second.tpdo_data.write_command())
     {
-      it->second.tpdo_data.prepare_data();
-      motion_controller_driver->tpdo_transmit(it->second.tpdo_data.original_data);
+      if (it->second.tpdo_data.prepare_data())
+      {
+        motion_controller_driver->tpdo_transmit(it->second.tpdo_data.original_data);
+      }
+      else
+      {
+        RCLCPP_ERROR(kLogger, "NodeID 0x%X: TPDO command out of range, not sent", it->first);
+      }
     }
   }
 

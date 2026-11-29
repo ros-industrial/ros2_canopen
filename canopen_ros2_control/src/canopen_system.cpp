@@ -382,7 +382,11 @@ hardware_interface::return_type CanopenSystem::write(
     // tpdo data one shot mechanism
     if (it->second.tpdo_data.write_command())
     {
-      it->second.tpdo_data.prepare_data();
+      if (!it->second.tpdo_data.prepare_data())
+      {
+        RCLCPP_ERROR(kLogger, "NodeID 0x%X: TPDO command out of range, not sent", it->first);
+        continue;
+      }
       try
       {
         proxy_driver->tpdo_transmit(it->second.tpdo_data.original_data);

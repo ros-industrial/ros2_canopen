@@ -175,45 +175,40 @@ struct WORos2ControlCoData : public Ros2ControlCOData
     return ret_val;
   }
 
-  void prepare_data()
+  // Returns false, leaving original_data unchanged, if index, subindex or data do not fit their
+  // CANopen type (NaN, infinite or out of range): converting them would be undefined behavior.
+  bool prepare_data()
   {
-    original_data.index_ = static_cast<uint16_t>(index);
-    original_data.subindex_ = static_cast<uint8_t>(subindex);
+    ros2_canopen::COData co_data{};
+    bool valid = to_co_value(index, co_data.index_) && to_co_value(subindex, co_data.subindex_);
 
     if (co_type == "bool")
     {
-      bool bool_data = static_cast<bool>(data);
-      std::memcpy(&original_data.data_, &bool_data, sizeof(bool));
+      valid = valid && to_co_data<bool>(co_data.data_);
     }
     else if (co_type == "int8_t")
     {
-      int8_t int8_data = static_cast<int8_t>(data);
-      std::memcpy(&original_data.data_, &int8_data, sizeof(int8_t));
+      valid = valid && to_co_data<int8_t>(co_data.data_);
     }
     else if (co_type == "uint8_t")
     {
-      uint8_t uint8_data = static_cast<uint8_t>(data);
-      std::memcpy(&original_data.data_, &uint8_data, sizeof(uint8_t));
+      valid = valid && to_co_data<uint8_t>(co_data.data_);
     }
     else if (co_type == "int16_t")
     {
-      int16_t int16_data = static_cast<int16_t>(data);
-      std::memcpy(&original_data.data_, &int16_data, sizeof(int16_t));
+      valid = valid && to_co_data<int16_t>(co_data.data_);
     }
     else if (co_type == "uint16_t")
     {
-      uint16_t uint16_data = static_cast<uint16_t>(data);
-      std::memcpy(&original_data.data_, &uint16_data, sizeof(uint16_t));
+      valid = valid && to_co_data<uint16_t>(co_data.data_);
     }
     else if (co_type == "int32_t")
     {
-      int32_t int32_data = static_cast<int32_t>(data);
-      std::memcpy(&original_data.data_, &int32_data, sizeof(int32_t));
+      valid = valid && to_co_data<int32_t>(co_data.data_);
     }
     else if (co_type == "uint32_t")
     {
-      uint32_t uint32_data = static_cast<uint32_t>(data);
-      std::memcpy(&original_data.data_, &uint32_data, sizeof(uint32_t));
+      valid = valid && to_co_data<uint32_t>(co_data.data_);
     }
     else
     {
@@ -223,8 +218,40 @@ struct WORos2ControlCoData : public Ros2ControlCOData
         "erroneous data! Please contribute or by maintainers a cookie and hope they implement it "
         "for you!",
         co_type.c_str());
-      original_data.data_ = static_cast<uint32_t>(data);
+      valid = valid && to_co_value(data, co_data.data_);
     }
+
+    if (valid)
+    {
+      original_data = co_data;
+    }
+    return valid;
+  }
+
+private:
+  template <typename T>
+  static bool to_co_value(double value, T & out)
+  {
+    // false for NaN as well
+    if (!(value >= std::numeric_limits<T>::lowest() && value <= std::numeric_limits<T>::max()))
+    {
+      return false;
+    }
+    out = static_cast<T>(value);
+    return true;
+  }
+
+  // T is stored in the low bytes of data_; the remaining bytes stay zero
+  template <typename T>
+  bool to_co_data(uint32_t & out) const
+  {
+    T value;
+    if (!to_co_value(data, value))
+    {
+      return false;
+    }
+    std::memcpy(&out, &value, sizeof(T));
+    return true;
   }
 };
 
