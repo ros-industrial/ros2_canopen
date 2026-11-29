@@ -24,6 +24,7 @@
 #include <lely/io2/sys/timer.hpp>
 
 #include <atomic>
+#include <cmath>
 #include <mutex>
 #include <thread>
 
@@ -36,6 +37,13 @@ using namespace std::chrono_literals;
 
 namespace ros2_canopen
 {
+
+// Device units (x1000) as int32, saturated: an out-of-range float-to-int cast is undefined.
+inline int32_t to_device_units(double value)
+{
+  return static_cast<int32_t>(
+    std::lround(std::fmin(std::fmax(value * 1000.0, -2147483648.0), 2147483647.0)));
+}
 
 class CIA402MockSlave : public canopen::BasicSlave
 {
@@ -273,38 +281,43 @@ protected:
       rclcpp::get_logger("cia402_slave"), "Control Cycle: %hhu + 10^%hhd", int_period, index);
     RCLCPP_INFO(rclcpp::get_logger("cia402_slave"), "Offset: %d", offset);
 
-    double cp_min_position = min_pos / 1000;
-    double cp_max_position = max_pos / 1000;
-    double cp_interpolation_period = int_period * std::pow(10.0, index);
-    double cp_offset = (double)(offset / 1000.0);
-    int ccp_millis = (int)(control_cycle_period * std::pow(10.0, 3));
-    int32_t act_pos;
+    // Limits are disabled when min >= max (e.g. 0/0 on a continuous axis).
+    const bool limited = min_pos < max_pos;
+    const double cp_min_position = min_pos / 1000.0;
+    const double cp_max_position = max_pos / 1000.0;
+    const double cp_interpolation_period = int_period * std::pow(10.0, index);
+    const double cp_offset = offset / 1000.0;
+    const int ccp_millis = (int)(control_cycle_period * 1000.0);
+    // A new target is reached in one interpolation period, at constant speed.
+    const double fraction = cp_interpolation_period > control_cycle_period
+                              ? control_cycle_period / cp_interpolation_period
+                              : 1.0;
+    // Continue from the reported position (homing or another mode may have moved it).
+    actual_position = static_cast<int32_t>((*this)[CiaRegister::ActualPosition][0]) / 1000.0;
+    double last_target = actual_position;
+    double step = 0.0;
     while ((state.load() == InternalState::Operation_Enable) &&
            (operation_mode.load() == Cyclic_Synchronous_Position) && (rclcpp::ok()))
     {
-      act_pos = (*this)[CiaRegister::TargetPosition][0];
-      double target_position = (act_pos) / 1000 - cp_offset;      // m
-      double position_delta = target_position - actual_position;  // m
-      double speed = position_delta / cp_interpolation_period;    // m/s
-      double increment = control_cycle_period * speed;            // m
-      (*this)[CiaRegister::ActualVelocity][0] = (int32_t)speed * 1000;
-      if (
-        (target_position < cp_max_position) && (target_position > cp_min_position) &&
-        (std::abs(position_delta) > 0.001))
+      double target_position =
+        static_cast<int32_t>((*this)[CiaRegister::TargetPosition][0]) / 1000.0 - cp_offset;
+      if (limited)
       {
-        while ((std::abs(actual_position - target_position) > 0.001) && (rclcpp::ok()))
-        {
-          std::this_thread::sleep_for(std::chrono::milliseconds(ccp_millis));
-          actual_position += increment;
-          (*this)[CiaRegister::ActualPosition][0] = (int32_t)actual_position * 1000;
-          if (std::abs(actual_position - target_position) < 0.001)
-          {
-            RCLCPP_INFO(rclcpp::get_logger("cia402_slave"), "Reached Target %f", target_position);
-          }
-        }
+        target_position = std::min(std::max(target_position, cp_min_position), cp_max_position);
       }
+      if (target_position != last_target)
+      {
+        last_target = target_position;
+        step = (target_position - actual_position) * fraction;
+      }
+      const double remaining = target_position - actual_position;
+      const double increment = std::abs(step) < std::abs(remaining) ? step : remaining;
+      actual_position += increment;
+      (*this)[CiaRegister::ActualVelocity][0] = to_device_units(increment / control_cycle_period);
+      (*this)[CiaRegister::ActualPosition][0] = to_device_units(actual_position);
       std::this_thread::sleep_for(std::chrono::milliseconds(ccp_millis));
     }
+    (*this)[CiaRegister::ActualVelocity][0] = static_cast<int32_t>(0);
   }
 
   void run_interpolated_position_mode()
