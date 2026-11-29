@@ -1,0 +1,194 @@
+//    Copyright 2026 ros2_canopen contributors
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+//
+#include <cstdint>
+#include <set>
+#include <utility>
+#include <vector>
+
+#include "canopen_402_driver/command.hpp"
+#include "gtest/gtest.h"
+
+using ros2_canopen::Command402;
+using S = ros2_canopen::State402;
+
+namespace
+{
+bool bit(uint16_t cw, int b) { return (cw >> b) & 1U; }
+
+// Drive side of the CiA 402 power drive system FSA (IEC 61800-7-201), written from the
+// controlword command table, independent of Command402's transition table.
+S::InternalState drive_reacts(S::InternalState state, uint16_t previous_cw, uint16_t cw)
+{
+  switch (state)
+  {
+    case S::Start:
+      return S::Not_Ready_To_Switch_On;
+    case S::Not_Ready_To_Switch_On:
+      return S::Switch_On_Disabled;
+    case S::Fault_Reaction_Active:
+      return S::Fault;
+    case S::Fault:
+      // Transition 15 needs a rising edge on the fault reset bit.
+      return !bit(previous_cw, Command402::CW_Fault_Reset) && bit(cw, Command402::CW_Fault_Reset)
+               ? S::Switch_On_Disabled
+               : S::Fault;
+    default:
+      break;
+  }
+  if (bit(cw, Command402::CW_Fault_Reset)) return state;  // no command outside Fault
+
+  enum Cmd
+  {
+    DisableVoltage,
+    QuickStop,
+    Shutdown,
+    SwitchOn,  // also "disable operation"
+    EnableOperation
+  };
+  Cmd cmd = !bit(cw, Command402::CW_Enable_Voltage)     ? DisableVoltage
+            : !bit(cw, Command402::CW_Quick_Stop)       ? QuickStop
+            : !bit(cw, Command402::CW_Switch_On)        ? Shutdown
+            : !bit(cw, Command402::CW_Enable_Operation) ? SwitchOn
+                                                        : EnableOperation;
+  switch (state)
+  {
+    case S::Switch_On_Disabled:
+      return cmd == Shutdown ? S::Ready_To_Switch_On : state;
+    case S::Ready_To_Switch_On:
+      if (cmd == DisableVoltage || cmd == QuickStop) return S::Switch_On_Disabled;
+      return cmd == SwitchOn ? S::Switched_On : state;
+    case S::Switched_On:
+      if (cmd == DisableVoltage || cmd == QuickStop) return S::Switch_On_Disabled;
+      if (cmd == Shutdown) return S::Ready_To_Switch_On;
+      return cmd == EnableOperation ? S::Operation_Enable : state;
+    case S::Operation_Enable:
+      if (cmd == DisableVoltage) return S::Switch_On_Disabled;
+      if (cmd == QuickStop) return S::Quick_Stop_Active;
+      if (cmd == Shutdown) return S::Ready_To_Switch_On;
+      return cmd == SwitchOn ? S::Switched_On : state;
+    case S::Quick_Stop_Active:
+      if (cmd == DisableVoltage) return S::Switch_On_Disabled;
+      return cmd == EnableOperation ? S::Operation_Enable : state;
+    default:
+      return state;
+  }
+}
+
+const std::vector<S::InternalState> kAllStates = {
+  S::Start,       S::Not_Ready_To_Switch_On, S::Switch_On_Disabled, S::Ready_To_Switch_On,
+  S::Switched_On, S::Operation_Enable,       S::Quick_Stop_Active,  S::Fault_Reaction_Active,
+  S::Fault};
+
+// Drives the model from `from` to `target`, checking that each hop Command402 announces is the
+// state a compliant drive actually enters. Stale controlword bits from earlier commands must not
+// matter (fault reset kept low so the reset edge is possible, as Motor402 ensures).
+void expect_reaches(S::InternalState from, S::InternalState target)
+{
+  for (uint16_t initial_cw : {uint16_t{0x0000}, uint16_t{0x017F}})
+  {
+    SCOPED_TRACE(
+      ::testing::Message() << "from " << from << " to " << target << " cw 0x" << std::hex
+                           << initial_cw);
+    S::InternalState state = from;
+    uint16_t cw = initial_cw;
+    for (int step = 0; step < 8 && state != target; ++step)
+    {
+      S::InternalState next = S::Unknown;
+      uint16_t previous_cw = cw;
+      ASSERT_TRUE(Command402::setTransition(cw, state, target, &next));
+      state = drive_reacts(state, previous_cw, cw);
+      ASSERT_EQ(state, next);
+    }
+    EXPECT_EQ(state, target);
+  }
+}
+}  // namespace
+
+// Enabling (init, enable, recover) works from every state, including a fault reset.
+TEST(Command402, EnablesFromEveryState)
+{
+  for (auto from : kAllStates) expect_reaches(from, S::Operation_Enable);
+}
+
+// shutdown/disable/mode switches (targets below Operation Enabled) only take a single direct
+// transition. Walking several steps to get there would energize a drive that is off, cut the
+// braking of a running quick stop (transition 12) or reset a fault on the way, so those requests
+// must fail and leave the controlword alone. Fault -> Switch On Disabled is the direct fault
+// reset (transition 15) that shutdown uses.
+TEST(Command402, ReachesLowerTargetsOnlyInOneDirectStep)
+{
+  const std::set<std::pair<S::InternalState, S::InternalState>> allowed = {
+    {S::Not_Ready_To_Switch_On, S::Switch_On_Disabled},
+    {S::Ready_To_Switch_On, S::Switch_On_Disabled},
+    {S::Switched_On, S::Switch_On_Disabled},
+    {S::Operation_Enable, S::Switch_On_Disabled},
+    {S::Quick_Stop_Active, S::Switch_On_Disabled},
+    {S::Fault, S::Switch_On_Disabled},
+    {S::Switch_On_Disabled, S::Ready_To_Switch_On},
+    {S::Switched_On, S::Ready_To_Switch_On},
+    {S::Operation_Enable, S::Ready_To_Switch_On},
+    {S::Ready_To_Switch_On, S::Switched_On},
+    {S::Operation_Enable, S::Switched_On},
+  };
+  for (auto from : kAllStates)
+  {
+    for (auto to : {S::Switch_On_Disabled, S::Ready_To_Switch_On, S::Switched_On})
+    {
+      if (from == to) continue;
+      SCOPED_TRACE(::testing::Message() << "from " << from << " to " << to);
+      uint16_t cw = 0x0000;
+      S::InternalState next = S::Unknown;
+      if (allowed.count({from, to}))
+      {
+        ASSERT_TRUE(Command402::setTransition(cw, from, to, &next));
+        EXPECT_EQ(next, to);
+        EXPECT_EQ(drive_reacts(from, 0x0000, cw), to);
+      }
+      else
+      {
+        EXPECT_FALSE(Command402::setTransition(cw, from, to, &next));
+        EXPECT_EQ(cw, 0x0000);
+      }
+    }
+  }
+}
+
+// States the drive enters on its own are no command targets; they must not walk the enabling
+// path (e.g. a misconfigured switching_state).
+TEST(Command402, RejectsNonCommandableTargets)
+{
+  for (auto to : {S::Unknown, S::Not_Ready_To_Switch_On, S::Fault_Reaction_Active, S::Fault})
+  {
+    uint16_t cw = 0x0006;
+    S::InternalState next = S::Unknown;
+    EXPECT_FALSE(Command402::setTransition(cw, S::Switch_On_Disabled, to, &next)) << to;
+    EXPECT_EQ(cw, 0x0006);
+  }
+}
+
+TEST(Command402, QuickStopFromOperationEnabled)
+{
+  uint16_t cw = 0x000F;
+  ASSERT_TRUE(Command402::setTransition(cw, S::Operation_Enable, S::Quick_Stop_Active, nullptr));
+  EXPECT_EQ(drive_reacts(S::Operation_Enable, 0x000F, cw), S::Quick_Stop_Active);
+}
+
+TEST(Command402, RejectsQuickStopWithoutDirectTransition)
+{
+  uint16_t cw = 0;
+  S::InternalState next = S::Unknown;
+  EXPECT_FALSE(Command402::setTransition(cw, S::Switch_On_Disabled, S::Quick_Stop_Active, &next));
+}

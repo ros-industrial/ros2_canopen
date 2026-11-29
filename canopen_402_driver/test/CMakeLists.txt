@@ -23,3 +23,6 @@ target_link_libraries(test_driver_component
   rclcpp_lifecycle::rclcpp_lifecycle
   sensor_msgs::sensor_msgs_library
 )
+
+ament_add_gtest(test_command402 test_command402.cpp)
+target_link_libraries(test_command402 lely_motion_controller_bridge)
