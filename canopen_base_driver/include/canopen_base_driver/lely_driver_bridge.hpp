@@ -286,26 +286,28 @@ protected:
 
   // NMT synchronisation items
   std::promise<canopen::NmtState> nmt_state_promise;
-  std::atomic<bool> nmt_state_is_set;
+  std::atomic<bool> nmt_state_is_set{false};
   std::mutex nmt_mtex;
 
   // RPDO synchronisation items
   std::promise<COData> rpdo_promise;
-  std::atomic<bool> rpdo_is_set;
+  std::atomic<bool> rpdo_is_set{false};
   std::mutex pdo_mtex;
   std::shared_ptr<SafeQueue<COData>> rpdo_queue;
 
   // EMCY synchronisation items
   std::promise<COEmcy> emcy_promise;
-  std::atomic<bool> emcy_is_set;
+  std::atomic<bool> emcy_is_set{false};
   std::mutex emcy_mtex;
   std::shared_ptr<SafeQueue<COEmcy>> emcy_queue;
 
   // BOOT synchronisation items
-  std::atomic<bool> booted;
-  char boot_status;
+  std::atomic<bool> booted{false};
+  char boot_status = 0;
+  // Set by OnBoot(), consumed by wait_for_boot(); guarded by boot_mtex.
+  bool boot_done_ = false;
   std::string boot_what;
-  canopen::NmtState boot_state;
+  canopen::NmtState boot_state{};
   std::condition_variable boot_cond;
   std::mutex boot_mtex;
   std::chrono::milliseconds boot_timeout_;
@@ -697,16 +699,19 @@ public:
    */
   bool wait_for_boot()
   {
-    if (booted.load()) return true;
-
     std::unique_lock<std::mutex> lck(boot_mtex);
-    auto status = boot_cond.wait_for(lck, boot_timeout_);
-
-    if (status == std::cv_status::timeout)
+    if (booted.load())
+    {
+      boot_done_ = false;  // consumed, like below
+      return true;
+    }
+    // The predicate ignores spurious wakeups and catches an OnBoot() before the wait started.
+    if (!boot_cond.wait_for(lck, boot_timeout_, [this] { return boot_done_; }))
     {
       throw std::system_error(
         static_cast<int>(LelyBridgeErrc::TimeOut), LelyBridgeErrCategory(), "Boot Timeout");
     }
+    boot_done_ = false;  // a retry waits for the next boot
 
     if ((boot_status != 0) && (boot_status != 'L'))
     {
@@ -730,7 +735,13 @@ public:
    */
   void Boot()
   {
-    booted.store(false);
+    {
+      // Drop the result of an earlier boot, so wait_for_boot() waits for this one.
+      std::scoped_lock<std::mutex> lck(boot_mtex);
+      booted.store(false);
+      boot_done_ = false;
+      boot_status = 0;
+    }
     FiberDriver::Boot();
   }
 

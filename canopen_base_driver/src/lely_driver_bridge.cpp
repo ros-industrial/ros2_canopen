@@ -103,14 +103,16 @@ void LelyDriverBridge::OnState(canopen::NmtState state) noexcept
 void LelyDriverBridge::OnBoot(canopen::NmtState st, char es, const ::std::string & what) noexcept
 {
   FiberDriver::OnBoot(st, es, what);
+  std::unique_lock<std::mutex> lck(boot_mtex);
+  // Under boot_mtex, so wait_for_boot() sees booted and boot_done_ change together.
   if (es == 0)
   {
     booted.store(true);
   }
-  std::unique_lock<std::mutex> lck(boot_mtex);
   this->boot_state = st;
   this->boot_status = es;
   this->boot_what = what;
+  this->boot_done_ = true;
   boot_cond.notify_all();
 }
 
@@ -274,8 +276,8 @@ std::future<bool> LelyDriverBridge::async_sdo_write(COData data)
   }
   catch (lely::canopen::SdoError & e)
   {
-    this->sdo_read_data_promise->set_exception(lely::canopen::make_sdo_exception_ptr(
-      this->get_id(), data.index_, data.subindex_, e.code(), "AsyncUpload"));
+    this->sdo_write_data_promise->set_exception(lely::canopen::make_sdo_exception_ptr(
+      this->get_id(), data.index_, data.subindex_, e.code(), "AsyncDownload"));
     this->running = false;
     this->sdo_cond.notify_one();
   }
