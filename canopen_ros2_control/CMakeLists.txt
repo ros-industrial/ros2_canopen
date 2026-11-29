@@ -82,6 +82,9 @@ if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
   ament_add_gtest(test_configure_failure test/test_configure_failure.cpp)
   target_link_libraries(test_configure_failure canopen_ros2_control)
+
+  ament_add_gmock(test_canopen_data test/test_canopen_data.cpp)
+  target_link_libraries(test_canopen_data canopen_ros2_control)
 endif()
 
 ament_export_include_directories(
