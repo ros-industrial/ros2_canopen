@@ -397,8 +397,6 @@ protected:
     while ((state.load() == InternalState::Operation_Enable) &&
            (operation_mode.load() == Profiled_Velocity) && (rclcpp::ok()))
     {
-      actual_position =
-        static_cast<double>(((int32_t)(*this)[CiaRegister::ActualPosition][0])) / 1000.0;
       target_velocity =
         static_cast<double>(((int32_t)(*this)[CiaRegister::TargetVelocity][0])) / 1000.0;
       if (old_target != target_velocity)
@@ -407,8 +405,13 @@ protected:
         RCLCPP_INFO(rclcpp::get_logger("cia402_slave"), "New target velocity: %f", target_velocity);
       }
       (*this)[CiaRegister::ActualVelocity][0] = (int32_t)(target_velocity * 1000);
-      (*this)[CiaRegister::ActualPosition][0] =
-        (int32_t)((actual_position + target_velocity * control_cycle_period_d) * 1000.0);
+      // Integrate in double: re-reading the integer register every cycle truncated
+      // velocities below one device unit per cycle to standstill.
+      // Stop at the int32 limits of 0x6064, so reversing moves away from them at once.
+      actual_position = std::fmin(
+        std::fmax(actual_position + target_velocity * control_cycle_period_d, -2147483.648),
+        2147483.647);
+      (*this)[CiaRegister::ActualPosition][0] = to_device_units(actual_position);
       std::this_thread::sleep_for(
         std::chrono::milliseconds(((int32_t)(control_cycle_period_d * 1000.0))));
     }
