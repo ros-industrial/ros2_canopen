@@ -236,26 +236,37 @@ public:
     chan_ = std::make_unique<lely::io::CanChannel>(*poll_, *exec_);
     chan_->open(*ctrl_);
 
-    this->activate(true);
-    if (!master_)
+    try
     {
-      throw MasterException("Activate: master not set");
-    }
-    this->master_set_.store(true);
-    this->master_->Reset();
-    this->spinner_ = std::thread(
-      [this]()
+      this->activate(true);
+      if (!master_)
       {
-        try
+        throw MasterException("Activate: master not set");
+      }
+      this->master_set_.store(true);
+      this->master_->Reset();
+      this->spinner_ = std::thread(
+        [this]()
         {
-          loop_->run();
-        }
-        catch (const std::exception & e)
-        {
-          RCLCPP_INFO(this->node_->get_logger(), e.what());
-        }
-        RCLCPP_INFO(this->node_->get_logger(), "Canopen master loop stopped");
-      });
+          try
+          {
+            loop_->run();
+          }
+          catch (const std::exception & e)
+          {
+            RCLCPP_INFO(this->node_->get_logger(), e.what());
+          }
+          RCLCPP_INFO(this->node_->get_logger(), "Canopen master loop stopped");
+        });
+    }
+    catch (...)
+    {
+      // Release the master before cleanup() frees chan_ and timer_ it references.
+      this->deactivate(true);
+      this->master_.reset();
+      this->master_set_.store(false);
+      throw;
+    }
     this->activated_.store(true);
     RCLCPP_DEBUG(this->node_->get_logger(), "NodeCanopenMaster activate end");
   }
