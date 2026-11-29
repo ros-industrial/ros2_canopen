@@ -256,6 +256,47 @@ hardware_interface::CallbackReturn Cia402System::on_activate(
 hardware_interface::CallbackReturn Cia402System::on_deactivate(
   const rclcpp_lifecycle::State & previous_state)
 {
+  // Halt every drive, even if halting an earlier one failed.
+  auto drivers = device_container_->get_registered_drivers();
+  bool halted = true;
+  for (const auto & [key, data] : motor_data_)
+  {
+    const auto & [node_id, channel] = key;
+    auto driver = std::static_pointer_cast<ros2_canopen::Cia402Driver>(drivers[node_id]);
+    if (!driver)
+    {
+      RCLCPP_ERROR(kLogger, "No driver for node %u", node_id);
+      halted = false;
+      continue;
+    }
+    if (driver->halt_motor(static_cast<uint8_t>(channel)))
+    {
+      continue;
+    }
+    // halt_motor() refuses a drive in Fault; its own fault reaction stops it.
+    const auto state = driver->get_state(static_cast<uint8_t>(channel));
+    if (
+      state == ros2_canopen::State402::Fault ||
+      state == ros2_canopen::State402::Fault_Reaction_Active)
+    {
+      RCLCPP_WARN(kLogger, "Node %u channel %u is in fault, not halted", node_id, channel);
+      continue;
+    }
+    // A drive without heartbeat cannot be halted; failing here would keep the system active.
+    if (
+      deactivate_on_heartbeat_timeout_ &&
+      driver->get_node_canopen_driver_interface()->heartbeat_lost())
+    {
+      RCLCPP_WARN(kLogger, "Could not halt node %u without heartbeat", node_id);
+      continue;
+    }
+    RCLCPP_ERROR(kLogger, "Failed to halt node %u channel %u", node_id, channel);
+    halted = false;
+  }
+  if (!halted)
+  {
+    return CallbackReturn::FAILURE;
+  }
   return CanopenSystem::on_deactivate(previous_state);
 }
 
@@ -291,6 +332,12 @@ hardware_interface::return_type Cia402System::write(
   const rclcpp::Time & time, const rclcpp::Duration & period)
 {
   auto drivers = device_container_->get_registered_drivers();
+
+  // Does not call CanopenSystem::write(), so repeat its heartbeat check.
+  if (deactivate_on_heartbeat_timeout_ && heartbeat_missing(drivers, kLogger, "deactivating"))
+  {
+    return hardware_interface::return_type::DEACTIVATE;
+  }
 
   // Process NMT commands per node (not per channel)
   for (auto it = canopen_data_.begin(); it != canopen_data_.end(); ++it)

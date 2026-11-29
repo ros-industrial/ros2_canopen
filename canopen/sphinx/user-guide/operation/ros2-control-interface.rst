@@ -43,6 +43,41 @@ For each joint in your urdf you can choose the attached CANopen device by using 
 
     You can find an example for the configuration in the ``canopen_tests`` package under robot_control.
 
+Heartbeat monitoring
+''''''''''''''''''''
+
+CanopenSystem, Cia402System and RobotSystem can react to heartbeat timeouts of their nodes
+(off by default):
+
+.. code-block:: xml
+
+    <hardware>
+        <plugin>canopen_ros2_control/Cia402System</plugin>
+        ...
+        <param name="deactivate_on_heartbeat_timeout">true</param>
+    </hardware>
+
+After a node's heartbeat timed out, ``write()`` returns ``DEACTIVATE``, so the
+controller_manager stops the controllers using the system. The timeout stays reported until
+the system is activated again, even if the heartbeat is back or the node booted again in the
+meantime. Activation fails while the heartbeat is still missing. It does not check the NMT
+state, so a node that came back in a state other than operational is not detected.
+
+Only nodes the master monitors are checked: those with a non-zero ``heartbeat_producer`` in
+the bus.yml, or a non-zero default for object 0x1017 in their EDS. Set ``heartbeat_producer: 0``
+for devices that do not send a heartbeat, otherwise the system cannot stay active.
+
+On deactivation, Cia402System and RobotSystem halt (quick stop) all drives they can still
+reach. Drives in Fault or Fault Reaction Active are left alone: their own fault reaction
+stops them. Cia402System does not re-enable the drives on activation; use the
+``init``/``enable`` services of the drivers or Cia402DeviceController.
+
+.. warning::
+
+    This is not a safety function. A drive whose connection is lost cannot be stopped from
+    ROS. Configure the drive's own heartbeat consumer (0x1016) with an abort connection
+    reaction (0x6007), or use STO, to stop it when the master is gone.
+
 
 ROS2 Controllers
 ----------------

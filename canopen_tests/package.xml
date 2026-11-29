@@ -27,6 +27,10 @@
   <exec_depend>canopen_ros2_controllers</exec_depend>
 
   <test_depend>ament_lint_auto</test_depend>
+  <test_depend>canopen_interfaces</test_depend>
+  <test_depend>controller_manager_msgs</test_depend>
+  <test_depend>launch_testing_ament_cmake</test_depend>
+  <test_depend>std_srvs</test_depend>
 
   <export>
     <build_type>ament_cmake</build_type>
