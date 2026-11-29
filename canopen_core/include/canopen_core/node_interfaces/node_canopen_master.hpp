@@ -237,26 +237,37 @@ public:
     chan_ = std::make_unique<lely::io::CanChannel>(*poll_, *exec_);
     chan_->open(*ctrl_);
 
-    this->activate(true);
-    if (!master_)
+    try
     {
-      throw MasterException("Activate: master not set");
-    }
-    this->master_set_.store(true);
-    this->master_->Reset();
-    this->spinner_ = std::thread(
-      [this]()
+      this->activate(true);
+      if (!master_)
       {
-        try
+        throw MasterException("Activate: master not set");
+      }
+      this->master_set_.store(true);
+      this->master_->Reset();
+      this->spinner_ = std::thread(
+        [this]()
         {
-          loop_->run();
-        }
-        catch (const std::exception & e)
-        {
-          RCLCPP_INFO(this->node_->get_logger(), e.what());
-        }
-        RCLCPP_INFO(this->node_->get_logger(), "Canopen master loop stopped");
-      });
+          try
+          {
+            loop_->run();
+          }
+          catch (const std::exception & e)
+          {
+            RCLCPP_INFO(this->node_->get_logger(), e.what());
+          }
+          RCLCPP_INFO(this->node_->get_logger(), "Canopen master loop stopped");
+        });
+    }
+    catch (...)
+    {
+      // Release the master before cleanup() frees chan_ and timer_ it references.
+      this->deactivate(true);
+      this->master_.reset();
+      this->master_set_.store(false);
+      throw;
+    }
     this->activated_.store(true);
     RCLCPP_DEBUG(this->node_->get_logger(), "NodeCanopenMaster activate end");
   }
@@ -336,15 +347,17 @@ public:
       throw MasterException("Cleanup: master is still active");
     }
     this->cleanup(true);
-    io_guard_.reset();
-    ctx_.reset();
-    poll_.reset();
-    loop_.reset();
-
-    exec_.reset();
-    timer_.reset();
-    ctrl_.reset();
+    // Reverse construction order: the timer and channels deregister from the context.
+    // Tasks still queued on loop_ (posted after a timeout) are neither run nor destroyed by
+    // Lely, so the master and drivers they capture never outlive chan_ and timer_.
     chan_.reset();
+    ctrl_.reset();
+    timer_.reset();
+    exec_.reset();
+    loop_.reset();
+    poll_.reset();
+    ctx_.reset();
+    io_guard_.reset();
     this->configured_.store(false);
     this->master_set_.store(false);
   }
