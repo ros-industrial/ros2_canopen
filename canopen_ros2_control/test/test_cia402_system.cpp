@@ -61,7 +61,9 @@ const std::vector<std::string> kMotorCommands = {
   "cyclic_position_mode_cmd",
   "cyclic_position_mode_fbk",
   "interpolated_position_mode_cmd",
-  "interpolated_position_mode_fbk"};
+  "interpolated_position_mode_fbk",
+  "torque_mode_cmd",
+  "torque_mode_fbk"};
 
 void append(
   std::vector<std::string> & names, const std::string & joint,

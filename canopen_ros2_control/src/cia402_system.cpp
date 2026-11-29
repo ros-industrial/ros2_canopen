@@ -249,6 +249,11 @@ std::vector<InterfaceBinding> Cia402System::export_command_bindings()
     command_interfaces.emplace_back(
       info_.joints[i].name, "interpolated_position_mode_fbk",
       &motor_data_[motor_key].interpolated_position_mode.resp);
+    // set profiled torque mode
+    command_interfaces.emplace_back(
+      info_.joints[i].name, "torque_mode_cmd", &motor_data_[motor_key].torque_mode.ons_cmd);
+    command_interfaces.emplace_back(
+      info_.joints[i].name, "torque_mode_fbk", &motor_data_[motor_key].torque_mode.resp);
   }
 
   return command_interfaces;
@@ -370,6 +375,7 @@ hardware_interface::return_type Cia402System::write(
         motion_controller_driver->set_target(motor_data_[it->first].target.velocity_value, channel);
         break;
       case MotorBase::Profiled_Torque:
+      case MotorBase::Cyclic_Synchronous_Torque:
         motion_controller_driver->set_target(motor_data_[it->first].target.torque_value, channel);
         break;
       default:
