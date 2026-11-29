@@ -167,7 +167,8 @@ public:
    * @brief Disable the drive
    *
    * This function disables the drive. This means it attempts to bring the
-   * device to switched on disabled state (CIA402).
+   * device to switched on state (CIA402): operation is disabled, the power
+   * stage stays switched on.
    *
    */
   bool handleDisable();
