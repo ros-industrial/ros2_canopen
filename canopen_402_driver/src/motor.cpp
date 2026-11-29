@@ -47,12 +47,10 @@ uint16_t Motor402::getMode()
 
 bool Motor402::isModeSupportedByDevice(uint16_t mode)
 {
+  if (mode == 0 || mode > 32) return false;
   uint32_t supported_modes =
     driver->universal_get_value<uint32_t>(get_channel_index(supported_drive_modes_index), 0x0);
-  bool supported = supported_modes & (1 << (mode - 1));
-  bool below_max = mode <= 32;
-  bool above_min = mode > 0;
-  return below_max && above_min && supported;
+  return supported_modes & (1U << (mode - 1));
 }
 void Motor402::registerMode(uint16_t id, const ModeSharedPtr & m)
 {
@@ -195,6 +193,12 @@ bool Motor402::switchState(const State402::InternalState & target)
     else if (enable_diagnostics_.load() && success)
     {
       this->diag_collector_->addf("cia402_state", "State switched to: %d", next);
+    }
+    // Transition 15 needs a rising edge on the fault reset bit, which an earlier failed reset
+    // can have left set: clear it for one write (handleWrite) before setting it.
+    if (state == State402::Fault)
+    {
+      start_fault_reset_ = true;
     }
     lock.unlock();
     if (state != next && !state_handler_.waitForNewState(abstime, state))

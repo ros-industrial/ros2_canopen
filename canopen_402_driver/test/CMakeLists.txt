@@ -23,3 +23,21 @@ target_link_libraries(test_driver_component
   rclcpp_lifecycle::rclcpp_lifecycle
   sensor_msgs::sensor_msgs_library
 )
+
+ament_add_gtest(test_command402 test_command402.cpp)
+target_link_libraries(test_command402 lely_motion_controller_bridge)
+# Bus with one drive whose controlword and statusword are PDO-mapped, for the Motor402 tests.
+set(motor402_dir ${CMAKE_CURRENT_BINARY_DIR}/motor402)
+add_custom_command(
+  OUTPUT ${motor402_dir}/master.dcf
+  COMMAND ${CMAKE_COMMAND} -E make_directory ${motor402_dir}
+  COMMAND dcfgen -d ${motor402_dir}/ -rS bus.yml
+  WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/motor402
+  DEPENDS motor402/bus.yml motor402/drive.eds
+)
+add_custom_target(test_command402_dcf DEPENDS ${motor402_dir}/master.dcf)
+add_dependencies(test_command402 test_command402_dcf)
+target_compile_definitions(test_command402 PRIVATE
+  MOTOR402_MASTER_DCF="${motor402_dir}/master.dcf"
+  MOTOR402_DRIVE_EDS="${CMAKE_CURRENT_SOURCE_DIR}/motor402/drive.eds"
+)
