@@ -296,12 +296,20 @@ void CanopenSystem::publish_states()
   }
 }
 
+// Applies only commands set since the last cycle: joints on the same node share its nmt/* and
+// tpdo/* values, so an unchanged command of one joint must not overwrite a new command of another.
+// publish_commands() keeps all handles of a shared value in sync, so for other values this is the
+// same as copying every command.
 void CanopenSystem::fetch_commands()
 {
   for (auto & binding : command_bindings_)
   {
+    const double previous = binding.fetched;
     binding.fetched = get_command(binding.description.get_name());
-    *binding.value = binding.fetched;
+    if (!InterfaceBinding::same(binding.fetched, previous))
+    {
+      *binding.value = binding.fetched;
+    }
   }
 }
 

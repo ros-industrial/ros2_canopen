@@ -83,10 +83,9 @@ struct InterfaceBinding
   double * value;
   double fetched = std::numeric_limits<double>::quiet_NaN();
 
-  bool changed() const
-  {
-    return !(*value == fetched || (std::isnan(*value) && std::isnan(fetched)));
-  }
+  bool changed() const { return !same(*value, fetched); }
+
+  static bool same(double a, double b) { return a == b || (std::isnan(a) && std::isnan(b)); }
 
 private:
   static hardware_interface::InterfaceInfo make_info(const std::string & interface_name)
