@@ -61,6 +61,8 @@ void Cia402System::initDeviceContainer()
   for (auto it = drivers.begin(); it != drivers.end(); it++)
   {
     auto driver = std::static_pointer_cast<ros2_canopen::Cia402Driver>(it->second);
+    // create the node data here, so the callbacks below never insert while read()/write() iterate
+    canopen_data_[it->first];
 
     auto nmt_state_cb = [&](canopen::NmtState nmt_state, uint8_t id)
     { canopen_data_[id].nmt_state.set_state(nmt_state); };
@@ -71,6 +73,10 @@ void Cia402System::initDeviceContainer()
     { canopen_data_[id].rpdo_data.set_data(data); };
     // register callback
     driver->register_rpdo_cb(rpdo_cb);
+
+    auto emcy_cb = [&](ros2_canopen::COEmcy data, uint8_t id) { on_emcy(data, id); };
+    // register callback
+    driver->register_emcy_cb(emcy_cb);
 
     RCLCPP_INFO(
       kLogger, "\nRegistered driver:\n    name: '%s'\n    node_id: '0x%X'",

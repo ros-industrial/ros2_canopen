@@ -16,12 +16,15 @@
 
 import math
 import os
+import socket
+import struct
 
 import launch
 import launch_testing
 import pytest
 from ament_index_python import get_package_share_directory
 from canopen_utils.launch_test_node import LaunchTestCase
+from control_msgs.msg import DynamicJointState
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
@@ -30,6 +33,7 @@ from std_srvs.srv import Trigger
 
 JOINT = "node_1"
 CONTROLLER = "/cia402_device_1_controller"
+EMCY_COB_ID = 0x82  # EMCY of the slave's node ID 2
 
 
 @pytest.mark.rostest
@@ -69,6 +73,27 @@ class TestCia402System(LaunchTestCase):
             self.node.destroy_publisher(publisher)
         self.assertIsNotNone(position, f"{JOINT} did not reach {target}")
 
+    def send_emcy(self, frame, expected):
+        """Send frame as EMCY from the slave until JOINT's emcy/* states show expected."""
+
+        def matches(msg):
+            if JOINT not in msg.joint_names:
+                return False
+            values = msg.interface_values[msg.joint_names.index(JOINT)]
+            states = dict(zip(values.interface_names, values.values))
+            return all(states.get(f"emcy/{k}") == v for k, v in expected.items())
+
+        with socket.socket(socket.PF_CAN, socket.SOCK_RAW, socket.CAN_RAW) as can:
+            can.bind(("vcan0",))
+            msg = self.node.wait_for_message(
+                "/dynamic_joint_states",
+                DynamicJointState,
+                matches,
+                timeout=10.0,
+                on_tick=lambda: can.send(struct.pack("=IB3x8s", EMCY_COB_ID, 8, frame)),
+            )
+        self.assertIsNotNone(msg, f"EMCY state interfaces never showed {expected}")
+
     def test_1_controllers_active(self):
         self.node.wait_for_active_controllers(
             [
@@ -96,10 +121,27 @@ class TestCia402System(LaunchTestCase):
         self.trigger("halt")
         self.trigger("recover")
 
-    def test_7_nmt_start_node(self):
+    def test_7_emcy(self):
+        # error code 0x8611, error register 0x81, manufacturer-specific bytes 1 to 5
+        self.send_emcy(
+            bytes([0x11, 0x86, 0x81, 1, 2, 3, 4, 5]),
+            {
+                "error_code": 0x8611,
+                "error_register": 0x81,
+                "manufacturer_error_code1": 1,
+                "manufacturer_error_code2": 2,
+                "manufacturer_error_code3": 3,
+                "manufacturer_error_code4": 4,
+                "manufacturer_error_code5": 5,
+            },
+        )
+        # error reset
+        self.send_emcy(bytes(8), {"error_code": 0, "error_register": 0})
+
+    def test_8_nmt_start_node(self):
         # At the end: without the feedback the service never answers and blocks its controller.
         self.trigger("nmt_start_node")
 
-    def test_8_nmt_reset_node(self):
+    def test_9_nmt_reset_node(self):
         # Very last: the slave reboots.
         self.trigger("nmt_reset_node")

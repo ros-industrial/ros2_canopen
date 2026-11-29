@@ -471,6 +471,8 @@ protected:
 
   void spin();
   void clean();
+  // stores an EMCY in the node's emcy/* state interfaces and logs it; runs on driver threads
+  void on_emcy(const ros2_canopen::COEmcy & emcy, uint8_t node_id);
 
 private:
   virtual void initDeviceContainer();
