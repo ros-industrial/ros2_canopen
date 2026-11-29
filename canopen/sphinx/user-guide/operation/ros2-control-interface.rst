@@ -60,9 +60,11 @@ CanopenSystem, Cia402System and RobotSystem can react to heartbeat timeouts of t
 A timeout is reported after ``heartbeat_multiplier`` (default 3) times ``heartbeat_producer``
 without a heartbeat.
 
-While a node's heartbeat is missing, ``write()`` returns ``DEACTIVATE``, so the
-controller_manager stops the controllers using the system, and activation fails. This is
-cleared when the heartbeat is received again or the node booted again.
+After a node's heartbeat timed out, ``write()`` returns ``DEACTIVATE``, so the
+controller_manager stops the controllers that command the system. The timeout stays reported until
+the system is activated again, even if the heartbeat is back or the node booted again in the
+meantime. Activation fails while the heartbeat is still missing. It does not check the NMT
+state, so a node that came back in a state other than operational is not detected.
 
 Only nodes the master monitors are checked: those with a non-zero ``heartbeat_producer`` in
 the bus.yml, or a non-zero default for object 0x1017 in their EDS. Set ``heartbeat_producer: 0``

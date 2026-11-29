@@ -113,7 +113,7 @@ void LelyDriverBridge::OnBoot(canopen::NmtState st, char es, const ::std::string
   // 'L' (slave was already operational) counts as booted, as in wait_for_boot().
   if (es == 0 || es == 'L')
   {
-    heartbeat_lost_.store(false);
+    heartbeat_timeout_.store(false);
   }
   this->boot_state = st;
   this->boot_status = es;
@@ -125,9 +125,10 @@ void LelyDriverBridge::OnBoot(canopen::NmtState st, char es, const ::std::string
 void LelyDriverBridge::OnHeartbeat(bool occurred) noexcept
 {
   FiberDriver::OnHeartbeat(occurred);
-  heartbeat_lost_.store(occurred);
+  heartbeat_timeout_.store(occurred);
   if (occurred)
   {
+    heartbeat_lost_.store(true);
     RCLCPP_WARN(rclcpp::get_logger(name_), "Heartbeat timeout.");
   }
   else

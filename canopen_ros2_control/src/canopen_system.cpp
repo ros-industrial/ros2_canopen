@@ -351,10 +351,11 @@ void CanopenSystem::publish_commands()
 hardware_interface::CallbackReturn CanopenSystem::on_activate(
   const rclcpp_lifecycle::State & /*previous_state*/)
 {
-  // Refuse while a device is gone, so activation can simply be retried.
+  // Refuse while a device is gone, so activation can simply be retried. Otherwise clear
+  // the timeouts that deactivated the system.
   if (
     deactivate_on_heartbeat_timeout_ &&
-    heartbeat_missing(device_container_->get_registered_drivers(), kLogger, "not activating"))
+    heartbeat_missing(device_container_->get_registered_drivers(), kLogger, "not activating", true))
   {
     return CallbackReturn::FAILURE;
   }
@@ -443,19 +444,20 @@ hardware_interface::return_type CanopenSystem::write(
 
 bool heartbeat_missing(
   const std::map<uint16_t, std::shared_ptr<ros2_canopen::CanopenDriverInterface>> & drivers,
-  const rclcpp::Logger & logger, const char * action)
+  const rclcpp::Logger & logger, const char * action, bool reset)
 {
   std::string lost;
   for (const auto & [node_id, driver] : drivers)
   {
-    if (driver->get_node_canopen_driver_interface()->heartbeat_lost())
+    auto node = driver->get_node_canopen_driver_interface();
+    if (reset ? !node->reset_heartbeat_lost() : node->heartbeat_lost())
     {
       lost += (lost.empty() ? "" : ", ") + std::to_string(node_id);
     }
   }
   if (!lost.empty())
   {
-    RCLCPP_ERROR(logger, "No heartbeat from node(s) [%s], %s.", lost.c_str(), action);
+    RCLCPP_ERROR(logger, "Heartbeat lost from node(s) [%s], %s.", lost.c_str(), action);
   }
   return !lost.empty();
 }
