@@ -120,11 +120,17 @@ public:
   virtual void remove_from_master() = 0;
 
   /**
-   * @brief Whether the master reports a heartbeat timeout for the device
+   * @brief Whether the master reported a heartbeat timeout for the device since the last
+   * reset_heartbeat_lost()
    *
    * Always false for devices whose heartbeat is not monitored (no heartbeat_producer).
    */
   virtual bool heartbeat_lost() { return false; }
+
+  /**
+   * @brief Clear a reported heartbeat timeout; fails while the heartbeat is still missing
+   */
+  virtual bool reset_heartbeat_lost() { return true; }
 };
 }  // namespace node_interfaces
 }  // namespace ros2_canopen

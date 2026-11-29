@@ -151,10 +151,11 @@ hardware_interface::CallbackReturn RobotSystem::on_configure(
 hardware_interface::CallbackReturn RobotSystem::on_activate(
   const rclcpp_lifecycle::State & previous_state)
 {
-  // Refuse while a device is gone, so activation can simply be retried.
+  // Refuse while a device is gone, so activation can simply be retried. Otherwise clear
+  // the timeouts that deactivated the system.
   if (
     deactivate_on_heartbeat_timeout_ &&
-    heartbeat_missing(drivers_, robot_system_logger, "not activating"))
+    heartbeat_missing(drivers_, robot_system_logger, "not activating", true))
   {
     return CallbackReturn::FAILURE;
   }
