@@ -335,15 +335,17 @@ public:
       throw MasterException("Cleanup: master is still active");
     }
     this->cleanup(true);
-    io_guard_.reset();
-    ctx_.reset();
-    poll_.reset();
-    loop_.reset();
-
-    exec_.reset();
-    timer_.reset();
-    ctrl_.reset();
+    // Reverse construction order: the timer and channels deregister from the context.
+    // Tasks still queued on loop_ (posted after a timeout) are neither run nor destroyed by
+    // Lely, so the master and drivers they capture never outlive chan_ and timer_.
     chan_.reset();
+    ctrl_.reset();
+    timer_.reset();
+    exec_.reset();
+    loop_.reset();
+    poll_.reset();
+    ctx_.reset();
+    io_guard_.reset();
     this->configured_.store(false);
     this->master_set_.store(false);
   }
