@@ -31,8 +31,12 @@ install(DIRECTORY
 if(BUILD_TESTING)
   if(CANOPEN_ENABLED)
     find_package(launch_testing_ament_cmake REQUIRED)
+    add_launch_test(launch_tests/test_fake_cia402_csp.py)
     add_launch_test(launch_tests/test_proxy_driver.py)
+    add_launch_test(launch_tests/test_fake_cia402_pv.py)
+    add_launch_test(launch_tests/test_fake_cia402_fault.py)
     add_launch_test(launch_tests/test_proxy_lifecycle_driver.py)
+    add_launch_test(launch_tests/test_fake_cia402_csv.py)
   endif()
 endif()
 

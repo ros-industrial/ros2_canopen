@@ -11,6 +11,7 @@ find_package(lely_core_libraries REQUIRED)
 find_package(lifecycle_msgs REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_lifecycle REQUIRED)
+find_package(std_srvs REQUIRED)
 
 add_library(
   motion_generator
@@ -58,6 +59,7 @@ target_link_libraries(cia402_slave_node PUBLIC
   motion_generator
   rclcpp::rclcpp
   rclcpp_lifecycle::rclcpp_lifecycle
+  ${std_srvs_TARGETS}
 )
 
 install(TARGETS motion_generator
