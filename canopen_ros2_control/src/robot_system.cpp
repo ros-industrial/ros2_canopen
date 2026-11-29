@@ -16,6 +16,8 @@
 
 #include "canopen_ros2_control/robot_system.hpp"
 #include <hardware_interface/types/hardware_interface_type_values.hpp>
+#include <stdexcept>
+#include <string>
 
 using namespace canopen_ros2_control;
 
@@ -294,20 +296,16 @@ void RobotSystem::initDeviceContainer()
       [&data](const std::pair<int, std::shared_ptr<ros2_canopen::CanopenDriverInterface>> & driver)
       { return driver.first == data.node_id; });
 
-    if (driver == drivers.end())
-    {
-      RCLCPP_ERROR(
-        device_container_->get_logger(), "Could not find driver for joint '%s' with node id '%d'",
-        data.joint_name.c_str(), data.node_id);
-      continue;
-    }
-
-    // Allocate driver to joint.
+    // read()/write() dereference data.driver; fail configure instead of crashing later.
     if (
-      device_container_->get_driver_type(driver->first).compare("ros2_canopen::Cia402Driver") == 0)
+      driver == drivers.end() ||
+      device_container_->get_driver_type(driver->first) != "ros2_canopen::Cia402Driver")
     {
-      data.driver = std::static_pointer_cast<ros2_canopen::Cia402Driver>(driver->second);
+      throw std::runtime_error(
+        "No Cia402Driver for joint '" + data.joint_name + "' with node id " +
+        std::to_string(data.node_id));
     }
+    data.driver = std::static_pointer_cast<ros2_canopen::Cia402Driver>(driver->second);
   }
   RCLCPP_INFO(device_container_->get_logger(), "Initialisation successful.");
 }
