@@ -67,6 +67,17 @@ Only nodes the master monitors are checked: those with a non-zero ``heartbeat_pr
 the bus.yml, or a non-zero default for object 0x1017 in their EDS. Set ``heartbeat_producer: 0``
 for devices that do not send a heartbeat, otherwise the system cannot stay active.
 
+On deactivation, Cia402System and RobotSystem halt (quick stop) all drives they can still
+reach. Drives in Fault or Fault Reaction Active are left alone: their own fault reaction
+stops them. Cia402System does not re-enable the drives on activation; use the
+``init``/``enable`` services of the drivers or Cia402DeviceController.
+
+.. warning::
+
+    This is not a safety function. A drive whose connection is lost cannot be stopped from
+    ROS. Configure the drive's own heartbeat consumer (0x1016) with an abort connection
+    reaction (0x6007), or use STO, to stop it when the master is gone.
+
 
 ROS2 Controllers
 ----------------
