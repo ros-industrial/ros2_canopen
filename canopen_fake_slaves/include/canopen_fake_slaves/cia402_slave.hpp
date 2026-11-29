@@ -173,7 +173,7 @@ protected:
   std::atomic<bool> is_halt;
   std::atomic<bool> is_new_set_point;
   std::atomic<int8_t> operation_mode;
-  std::atomic<int8_t> old_operation_mode;
+  std::atomic<int8_t> old_operation_mode{No_Mode};
 
   std::mutex w_mutex;
   uint16_t status_word;
@@ -521,6 +521,11 @@ protected:
   void set_operation_enabled()
   {
     RCLCPP_INFO(rclcpp::get_logger("cia402_slave"), "Operation_Enable");
+    if (state.load() != InternalState::Operation_Enable)
+    {
+      // The mode loops exit when Operation Enabled is left; force a restart on re-entry.
+      old_operation_mode.store(No_Mode);
+    }
     state.store(InternalState::Operation_Enable);
     set_status_bit(SW_Ready_To_Switch_On);
     set_status_bit(SW_Switched_On);
@@ -607,6 +612,10 @@ protected:
       is_relative.store(((control_word >> 6) & 1U) == 1U);
       is_halt.store(((control_word >> 8) & 1U) == 1U);
       is_new_set_point.store(((control_word >> 4) & 1U) == 1U);
+    }
+    if (state.load() != InternalState::Operation_Enable)
+    {
+      return;  // this controlword left Operation Enabled: start no mode loop
     }
 
     if (old_operation_mode.load() != operation_mode.load())
