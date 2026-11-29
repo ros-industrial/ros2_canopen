@@ -103,14 +103,16 @@ void LelyDriverBridge::OnState(canopen::NmtState state) noexcept
 void LelyDriverBridge::OnBoot(canopen::NmtState st, char es, const ::std::string & what) noexcept
 {
   FiberDriver::OnBoot(st, es, what);
+  std::unique_lock<std::mutex> lck(boot_mtex);
+  // Under boot_mtex, so wait_for_boot() sees booted and boot_done_ change together.
   if (es == 0)
   {
     booted.store(true);
   }
-  std::unique_lock<std::mutex> lck(boot_mtex);
   this->boot_state = st;
   this->boot_status = es;
   this->boot_what = what;
+  this->boot_done_ = true;
   boot_cond.notify_all();
 }
 
