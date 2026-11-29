@@ -276,8 +276,8 @@ std::future<bool> LelyDriverBridge::async_sdo_write(COData data)
   }
   catch (lely::canopen::SdoError & e)
   {
-    this->sdo_read_data_promise->set_exception(lely::canopen::make_sdo_exception_ptr(
-      this->get_id(), data.index_, data.subindex_, e.code(), "AsyncUpload"));
+    this->sdo_write_data_promise->set_exception(lely::canopen::make_sdo_exception_ptr(
+      this->get_id(), data.index_, data.subindex_, e.code(), "AsyncDownload"));
     this->running = false;
     this->sdo_cond.notify_one();
   }

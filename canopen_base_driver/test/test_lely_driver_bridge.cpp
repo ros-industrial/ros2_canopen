@@ -104,3 +104,12 @@ TEST_F(LelyDriverBridgeBoot, RebootWaitsForNewResult)
   reboot();
   EXPECT_EQ(wait_for_boot_error(), kTimeOut);
 }
+
+// An SDO error thrown while submitting a write must reach the write future.
+TEST_F(LelyDriverBridgeBoot, SdoWriteErrorReachesWriteFuture)
+{
+  ros2_canopen::COData data = {0x1017, 0, 100};
+  auto f = bridge_->async_sdo_write(data);
+  ASSERT_EQ(f.wait_for(std::chrono::seconds(1)), std::future_status::ready);
+  EXPECT_THROW(f.get(), lely::canopen::SdoError);
+}
