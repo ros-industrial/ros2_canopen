@@ -196,6 +196,12 @@ bool Motor402::switchState(const State402::InternalState & target)
     {
       this->diag_collector_->addf("cia402_state", "State switched to: %d", next);
     }
+    // Transition 15 needs a rising edge on the fault reset bit, which an earlier failed reset
+    // can have left set: clear it for one write (handleWrite) before setting it.
+    if (state == State402::Fault)
+    {
+      start_fault_reset_ = true;
+    }
     lock.unlock();
     if (state != next && !state_handler_.waitForNewState(abstime, state))
     {

@@ -13,12 +13,23 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
+#include <chrono>
 #include <cstdint>
+#include <functional>
+#include <future>
+#include <memory>
 #include <set>
 #include <utility>
 #include <vector>
 
+#include <lely/ev/loop.hpp>
+#include <lely/io2/posix/poll.hpp>
+#include <lely/io2/sys/io.hpp>
+#include <lely/io2/sys/timer.hpp>
+#include <lely/io2/vcan.hpp>
+
 #include "canopen_402_driver/command.hpp"
+#include "canopen_402_driver/motor.hpp"
 #include "gtest/gtest.h"
 
 using ros2_canopen::Command402;
@@ -191,4 +202,141 @@ TEST(Command402, RejectsQuickStopWithoutDirectTransition)
   uint16_t cw = 0;
   S::InternalState next = S::Unknown;
   EXPECT_FALSE(Command402::setTransition(cw, S::Switch_On_Disabled, S::Quick_Stop_Active, &next));
+}
+
+namespace
+{
+uint16_t statusword(S::InternalState state)
+{
+  switch (state)
+  {
+    case S::Switch_On_Disabled:
+      return 0x0040;
+    case S::Ready_To_Switch_On:
+      return 0x0021;
+    case S::Switched_On:
+      return 0x0023;
+    case S::Operation_Enable:
+      return 0x0027;
+    case S::Quick_Stop_Active:
+      return 0x0007;
+    case S::Fault_Reaction_Active:
+      return 0x000F;
+    case S::Fault:
+      return 0x0008;
+    default:
+      return 0x0000;  // Not Ready To Switch On
+  }
+}
+
+// The drive's PDOs: the controlword Motor402 wrote and the statusword it reads next.
+struct DriveBridge : ros2_canopen::LelyDriverBridge
+{
+  using ros2_canopen::LelyDriverBridge::LelyDriverBridge;
+
+  uint16_t controlword()
+  {
+    std::scoped_lock lock(dictionary_mutex_);
+    return dictionary_->getVal<CO_DEFTYPE_UNSIGNED16>(0x6040, 0);
+  }
+
+  void set_statusword(uint16_t sw)
+  {
+    std::scoped_lock lock(dictionary_mutex_);
+    dictionary_->setVal<uint16_t>(0x6041, 0, sw);
+  }
+};
+
+// Lely builds its PDO maps on an NMT reset; the test master is never started.
+struct Master : lely::canopen::AsyncMaster
+{
+  using lely::canopen::AsyncMaster::AsyncMaster;
+  using lely::canopen::AsyncMaster::UpdateTpdoMapping;
+};
+
+// Motor402 on a master with a virtual CAN bus; the test plays the drive with drive_reacts().
+class Motor402Drive : public ::testing::Test
+{
+protected:
+  lely::io::IoGuard io_guard_;
+  lely::io::Context ctx_;
+  lely::io::Poll poll_{ctx_};
+  lely::ev::Loop loop_{poll_.get_poll()};
+  lely::ev::Executor exec_{loop_.get_executor()};
+  lely::io::Timer timer_{poll_, exec_, CLOCK_MONOTONIC};
+  lely::io::VirtualCanController ctrl_{timer_.get_clock()};
+  lely::io::VirtualCanChannel chan_{ctx_, exec_};
+  std::unique_ptr<Master> master_;
+  std::shared_ptr<DriveBridge> bridge_;
+  std::shared_ptr<ros2_canopen::Motor402> motor_;
+  S::InternalState state_ = S::Switch_On_Disabled;
+  uint16_t previous_cw_ = 0;
+
+  void SetUp() override
+  {
+    chan_.open(ctrl_);
+    master_ = std::make_unique<Master>(timer_, chan_, MOTOR402_MASTER_DCF, "", 1);
+    master_->UpdateTpdoMapping();
+    bridge_ = std::make_shared<DriveBridge>(exec_, *master_, 2, "drive", MOTOR402_DRIVE_EDS, "");
+    motor_ = std::make_shared<ros2_canopen::Motor402>(bridge_, S::Operation_Enable, 0);
+    motor_->set_diagnostic_status_msgs(nullptr, false);
+    set_state(S::Switch_On_Disabled);
+  }
+
+  void TearDown() override
+  {
+    motor_.reset();
+    bridge_.reset();
+    master_.reset();
+  }
+
+  void set_state(S::InternalState state)
+  {
+    state_ = state;
+    bridge_->set_statusword(statusword(state));
+    motor_->handleRead();
+  }
+
+  // Runs `request` while the drive reacts to every controlword write, one PDO cycle per
+  // iteration as the driver's poll timer does. With `fault_returns`, the first fault reset is
+  // accepted but the fault comes back within that cycle: the drive reports Fault Reaction
+  // Active, then Fault, and Motor402 still has the fault reset bit set.
+  bool run(const std::function<bool()> & request, bool fault_returns = false)
+  {
+    auto result = std::async(std::launch::async, request);
+    while (result.wait_for(std::chrono::milliseconds(1)) != std::future_status::ready)
+    {
+      motor_->handleWrite();
+      uint16_t cw = bridge_->controlword();
+      S::InternalState next = drive_reacts(state_, previous_cw_, cw);
+      if (fault_returns && state_ == S::Fault && next == S::Switch_On_Disabled)
+      {
+        fault_returns = false;
+        next = S::Fault_Reaction_Active;
+      }
+      previous_cw_ = cw;
+      set_state(next);
+    }
+    EXPECT_FALSE(fault_returns) << "the drive never got a fault reset";
+    return result.get();
+  }
+};
+}  // namespace
+
+// Transition 15 (Fault -> Switch On Disabled) needs a new rising edge on the fault reset bit for
+// every reset, also when the bit is still set from the previous attempt.
+TEST_F(Motor402Drive, EnableResetsAFaultThatReturnsAfterTheReset)
+{
+  ASSERT_TRUE(run([this] { return motor_->handleInit(); }));
+  set_state(S::Fault);
+  EXPECT_TRUE(run([this] { return motor_->handleEnable(); }, true));
+  EXPECT_EQ(state_, S::Operation_Enable);
+}
+
+TEST_F(Motor402Drive, RecoverResetsAFaultThatReturnsAfterTheReset)
+{
+  ASSERT_TRUE(run([this] { return motor_->handleInit(); }));
+  set_state(S::Fault);
+  EXPECT_TRUE(run([this] { return motor_->handleRecover(); }, true));
+  EXPECT_EQ(state_, S::Operation_Enable);
 }
