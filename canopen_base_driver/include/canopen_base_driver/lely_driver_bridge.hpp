@@ -311,6 +311,8 @@ protected:
   std::chrono::milliseconds boot_timeout_;
 
   // Set while the master's heartbeat consumer reports a timeout for this device.
+  std::atomic<bool> heartbeat_timeout_{false};
+  // Set on a heartbeat timeout, cleared only by reset_heartbeat_lost().
   std::atomic<bool> heartbeat_lost_{false};
 
   uint8_t nodeid;
@@ -437,13 +439,32 @@ public:
   }
 
   /**
-   * @brief Whether the device's heartbeat timed out
+   * @brief Whether the device's heartbeat timed out since the last reset_heartbeat_lost()
    *
    * Only meaningful if the device produces a heartbeat (heartbeat_producer in
-   * the bus configuration). Cleared when it is received again or the device
-   * booted successfully.
+   * the bus configuration). Stays set when the heartbeat is received again or
+   * the device boots again, so a short loss is not missed.
    */
   bool heartbeat_lost() const { return heartbeat_lost_.load(); }
+
+  /**
+   * @brief Clear a heartbeat loss reported by heartbeat_lost()
+   *
+   * Fails and keeps it reported while the heartbeat is still missing, i.e. until
+   * it is received again or the device booted successfully.
+   */
+  bool reset_heartbeat_lost()
+  {
+    heartbeat_lost_.store(false);
+    // OnHeartbeat() sets heartbeat_timeout_ before heartbeat_lost_, so a concurrent timeout
+    // is either seen here or sets heartbeat_lost_ again afterwards.
+    if (heartbeat_timeout_.load())
+    {
+      heartbeat_lost_.store(true);
+      return false;
+    }
+    return true;
+  }
 
   bool has_object(uint16_t idx, uint8_t subidx)
   {

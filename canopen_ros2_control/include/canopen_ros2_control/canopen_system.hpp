@@ -415,11 +415,12 @@ struct CanopenNodeData
   }
 };
 
-// Logs "No heartbeat from node(s) [...], <action>." and returns true if a driver's heartbeat
-// timed out.
+// Logs "Heartbeat lost from node(s) [...], <action>." and returns true if a driver's heartbeat
+// timed out. With reset, clears the reported timeouts and only returns true for drivers whose
+// heartbeat is still missing.
 bool heartbeat_missing(
   const std::map<uint16_t, std::shared_ptr<ros2_canopen::CanopenDriverInterface>> & drivers,
-  const rclcpp::Logger & logger, const char * action);
+  const rclcpp::Logger & logger, const char * action, bool reset = false);
 
 class CanopenSystem : public hardware_interface::SystemInterface
 {
