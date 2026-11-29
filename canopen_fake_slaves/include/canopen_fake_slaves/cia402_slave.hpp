@@ -24,6 +24,7 @@
 #include <lely/io2/sys/timer.hpp>
 
 #include <atomic>
+#include <cerrno>
 #include <cmath>
 #include <mutex>
 #include <thread>
@@ -31,6 +32,7 @@
 #include "canopen_fake_slaves/base_slave.hpp"
 #include "canopen_fake_slaves/motion_generator.hpp"
 #include "lifecycle_msgs/msg/state.hpp"
+#include "std_srvs/srv/trigger.hpp"
 
 using namespace lely;
 using namespace std::chrono_literals;
@@ -190,7 +192,8 @@ protected:
 
   std::mutex w_mutex;
   uint16_t status_word;
-  uint16_t control_word;
+  uint16_t control_word = 0;
+  bool fault_reset_edge = false;  // the last controlword write raised bit 7 (0 -> 1)
   std::atomic<InternalState> state;
 
   std::thread profiled_position_mode;
@@ -507,7 +510,11 @@ protected:
       case InternalState::Fault_Reaction_Active:
         break;
       case InternalState::Fault:
-        RCLCPP_INFO(rclcpp::get_logger("cia402_slave"), "Fault");
+        // Transition 15 fires on a 0 -> 1 edge of fault reset (bit 7), not on a held bit.
+        if (fault_reset_edge)
+        {
+          set_switch_on_disabled();
+        }
         break;
       default:
         break;
@@ -588,6 +595,18 @@ protected:
     clear_status_bit(SW_Fault);
     clear_status_bit(SW_Quick_stop);
     clear_status_bit(SW_Switch_on_disabled);
+  }
+
+  void set_fault()
+  {
+    RCLCPP_INFO(rclcpp::get_logger("cia402_slave"), "Fault");
+    state.store(InternalState::Fault);
+    // One update, so that a concurrent TPDO never sends a half-changed statusword.
+    std::scoped_lock<std::mutex> lock(w_mutex);
+    status_word &=
+      ~((1U << SW_Ready_To_Switch_On) | (1U << SW_Switched_On) | (1U << SW_Operation_enabled) |
+        (1U << SW_Switch_on_disabled));
+    status_word |= 1U << SW_Fault;
   }
 
   void on_not_ready_to_switch_on() { set_switch_on_disabled(); }
@@ -872,7 +891,10 @@ protected:
     {
       {
         std::scoped_lock<std::mutex> lock(w_mutex);
+        const uint16_t previous = control_word;
         control_word = (*this)[CiaRegister::ControlWord][0];
+        fault_reset_edge =
+          !((previous >> CW_Fault_Reset) & 1U) && ((control_word >> CW_Fault_Reset) & 1U);
       }
       set_new_status_word_and_state();
       {
@@ -908,6 +930,17 @@ protected:
       this->TpdoEvent(1);
     }
   }
+
+public:
+  /// Enter Fault as a drive error would; the mode loops stop. Call on the CANopen loop thread.
+  void inject_fault()
+  {
+    RCLCPP_WARN(rclcpp::get_logger("cia402_slave"), "Injected fault");
+    set_fault();
+    std::scoped_lock<std::mutex> lock(w_mutex);
+    (*this)[CiaRegister::StatusWord][0] = status_word;
+    this->TpdoEvent(1);
+  }
 };
 
 class DelayedBootSlave : public ros2_canopen::CIA402MockSlave
@@ -935,6 +968,15 @@ public:
   explicit CIA402Slave(const std::string & node_name, bool intra_process_comms = false)
   : BaseSlave(node_name, intra_process_comms)
   {
+  }
+
+  // Join here, not in ~BaseSlave: run() uses this class's members until it returns.
+  ~CIA402Slave() override
+  {
+    if (run_thread.joinable())
+    {
+      run_thread.join();
+    }
   }
 
   void run() override
@@ -967,14 +1009,63 @@ public:
 
     DelayedBootSlave slave(timer, chan, slave_config_.c_str(), "", node_id_);
     slave.DelayedReset();
+    {
+      std::scoped_lock<std::mutex> lock(slave_mutex_);
+      slave_ = &slave;
+    }
 
     RCLCPP_INFO(this->get_logger(), "Created cia402 slave for node_id %i.", node_id_);
 
+    // Lets tests exercise a master's fault handling; reset with the CiA 402 fault reset.
+    // A member, so it lives as long as the node and the executor that spins it.
+    inject_fault_service_ = this->create_service<std_srvs::srv::Trigger>(
+      "~/inject_fault",
+      [this](
+        const std::shared_ptr<std_srvs::srv::Trigger::Request>,
+        std::shared_ptr<std_srvs::srv::Trigger::Response> response)
+      {
+        auto applied = std::make_shared<std::atomic<bool>>(false);
+        {
+          std::scoped_lock<std::mutex> lock(slave_mutex_);
+          if (slave_ == nullptr)
+          {
+            response->message = "CANopen event loop is not running";
+            return;
+          }
+          // The slave is not thread-safe: run on the CANopen event loop.
+          slave_->GetExecutor().post(
+            [slave = slave_, applied]()
+            {
+              // Logging can leave errno set (ENOTTY), which Lely's Loop::run() then throws.
+              const int errsv = errno;
+              slave->inject_fault();
+              applied->store(true);
+              errno = errsv;
+            });
+        }
+        // Report success only once the fault is applied; a stopped loop never runs the task.
+        for (int i = 0; i < 100 && !applied->load(); ++i)
+        {
+          std::this_thread::sleep_for(10ms);
+        }
+        response->success = applied->load();
+      });
+
     loop.run();
+    {
+      // The slave and its loop end with this function; later service calls must not reach them.
+      std::scoped_lock<std::mutex> lock(slave_mutex_);
+      slave_ = nullptr;
+    }
     ctx.shutdown();
     RCLCPP_INFO(this->get_logger(), "Stopped CANopen Event Loop.");
     rclcpp::shutdown();
   }
+
+private:
+  std::mutex slave_mutex_;
+  DelayedBootSlave * slave_ = nullptr;  // set while run() drives the CANopen event loop
+  rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr inject_fault_service_;
 };
 }  // namespace ros2_canopen
 #endif
