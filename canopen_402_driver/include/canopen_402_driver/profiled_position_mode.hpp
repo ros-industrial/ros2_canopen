@@ -31,8 +31,8 @@ class ProfiledPositionMode : public ModeTargetHelper<int32_t>
   uint16_t channel_offset_;  // Channel offset for multi-axis support (CiA 402-2)
   std::shared_ptr<LelyDriverBridge> driver;
 
-  double last_target_;
-  uint16_t sw_;
+  double last_target_{std::numeric_limits<double>::quiet_NaN()};
+  uint16_t sw_{0};
 
 public:
   enum SW_masks

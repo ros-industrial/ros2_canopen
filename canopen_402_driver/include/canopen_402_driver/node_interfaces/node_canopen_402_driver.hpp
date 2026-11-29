@@ -75,24 +75,25 @@ protected:
   };
 
   std::vector<ChannelContext> channels_;
-  uint8_t num_channels_;
+  uint8_t num_channels_{1};
   std::vector<std::string> channel_names_;
 
   rclcpp::TimerBase::SharedPtr timer_;
 
   rclcpp::Publisher<sensor_msgs::msg::JointState>::SharedPtr publish_joint_state;
 
-  // Global scale/offset (used as defaults)
-  double scale_pos_to_dev_;
-  double scale_pos_from_dev_;
-  double scale_vel_to_dev_;
-  double scale_vel_from_dev_;
-  double scale_eff_from_dev_;
-  double offset_pos_to_dev_;
-  double offset_pos_from_dev_;
+  // Global scale/offset (used as defaults). configure() sets the configured values.
+  double scale_pos_to_dev_{1.0};
+  double scale_pos_from_dev_{1.0};
+  double scale_vel_to_dev_{1.0};
+  double scale_vel_from_dev_{1.0};
+  double scale_eff_from_dev_{1.0};
+  double offset_pos_to_dev_{0.0};
+  double offset_pos_from_dev_{0.0};
 
-  ros2_canopen::State402::InternalState switching_state_;
-  int homing_timeout_seconds_;
+  ros2_canopen::State402::InternalState switching_state_{
+    ros2_canopen::State402::InternalState::Operation_Enable};
+  int homing_timeout_seconds_{10};
 
   void publish();
   virtual void poll_timer_callback() override;
