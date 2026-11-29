@@ -253,17 +253,11 @@ struct Ros2ControlEmcyData
     std::memcpy(&er_data, &e.er, sizeof(uint8_t));
     error_register = static_cast<double>(er_data);
 
-    uint16_t msef_data;
-    std::memcpy(&msef_data, &e.msef[0], sizeof(uint16_t));
-    manufacturer_error_code1 = static_cast<double>(msef_data);
-    std::memcpy(&msef_data, &e.msef[1], sizeof(uint16_t));
-    manufacturer_error_code2 = static_cast<double>(msef_data);
-    std::memcpy(&msef_data, &e.msef[2], sizeof(uint16_t));
-    manufacturer_error_code3 = static_cast<double>(msef_data);
-    std::memcpy(&msef_data, &e.msef[3], sizeof(uint16_t));
-    manufacturer_error_code4 = static_cast<double>(msef_data);
-    std::memcpy(&msef_data, &e.msef[4], sizeof(uint16_t));
-    manufacturer_error_code5 = static_cast<double>(msef_data);
+    manufacturer_error_code1 = static_cast<double>(e.msef[0]);
+    manufacturer_error_code2 = static_cast<double>(e.msef[1]);
+    manufacturer_error_code3 = static_cast<double>(e.msef[2]);
+    manufacturer_error_code4 = static_cast<double>(e.msef[3]);
+    manufacturer_error_code5 = static_cast<double>(e.msef[4]);
   }
 
   double error_code;                // read-only
@@ -483,6 +477,8 @@ protected:
 
   void spin();
   void clean();
+  // stores an EMCY in the node's emcy/* state interfaces and logs it; runs on driver threads
+  void on_emcy(const ros2_canopen::COEmcy & emcy, uint8_t node_id);
 
 private:
   void initDeviceContainer();

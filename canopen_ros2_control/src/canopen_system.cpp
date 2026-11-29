@@ -156,8 +156,7 @@ void CanopenSystem::initDeviceContainer()
     // register callback
     proxy_driver->register_rpdo_cb(rpdo_cb);
 
-    auto emcy_cb = [&](ros2_canopen::COEmcy data, uint8_t id)
-    { canopen_data_[id].emcy_data.set_emcy(data); };
+    auto emcy_cb = [&](ros2_canopen::COEmcy data, uint8_t id) { on_emcy(data, id); };
     // register callback
     proxy_driver->register_emcy_cb(emcy_cb);
 
@@ -167,6 +166,21 @@ void CanopenSystem::initDeviceContainer()
   }
 
   RCLCPP_INFO(device_container_->get_logger(), "Initialisation successful.");
+}
+
+void CanopenSystem::on_emcy(const ros2_canopen::COEmcy & emcy, uint8_t node_id)
+{
+  canopen_data_[node_id].emcy_data.set_emcy(emcy);
+  // logged once per EMCY, not in every read(): a drive can stay in fault for a long time
+  if (emcy.eec != 0)
+  {
+    RCLCPP_ERROR(
+      kLogger,
+      "NodeID: 0x%X; Error code: %X; Error register: %X; Manufacturer error code: [%X, %X, %X, "
+      "%X, %X];",
+      node_id, emcy.eec, emcy.er, emcy.msef[0], emcy.msef[1], emcy.msef[2], emcy.msef[3],
+      emcy.msef[4]);
+  }
 }
 
 std::vector<InterfaceBinding> CanopenSystem::export_state_bindings()
@@ -331,21 +345,6 @@ hardware_interface::return_type CanopenSystem::read(
   // nmt state is set via Ros2ControlNmtState::set_state within nmt_state_cb
 
   // rpdo has a queue of messages, we read the latest one
-
-  for (const auto & [node_id, canopen_data] : canopen_data_)
-  {
-    if (canopen_data.emcy_data.error_code != 0)
-    {
-      RCLCPP_ERROR(
-        kLogger,
-        "NodeID: 0x%X; Error code: %X; Error register: %X; Manufacturer error code: [%X, %X, %X, "
-        "%X, %X];",
-        node_id, canopen_data.emcy_data.original_emcy.eec, canopen_data.emcy_data.original_emcy.er,
-        canopen_data.emcy_data.original_emcy.msef[0], canopen_data.emcy_data.original_emcy.msef[1],
-        canopen_data.emcy_data.original_emcy.msef[2], canopen_data.emcy_data.original_emcy.msef[3],
-        canopen_data.emcy_data.original_emcy.msef[4]);
-    }
-  }
 
   publish_states();
   return hardware_interface::return_type::OK;
