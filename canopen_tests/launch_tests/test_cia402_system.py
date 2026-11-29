@@ -95,3 +95,11 @@ class TestCia402System(LaunchTestCase):
     def test_6_halt_and_recover(self):
         self.trigger("halt")
         self.trigger("recover")
+
+    def test_7_nmt_start_node(self):
+        # At the end: without the feedback the service never answers and blocks its controller.
+        self.trigger("nmt_start_node")
+
+    def test_8_nmt_reset_node(self):
+        # Very last: the slave reboots.
+        self.trigger("nmt_reset_node")
