@@ -37,6 +37,7 @@ if(BUILD_TESTING)
     add_launch_test(launch_tests/test_fake_cia402_fault.py)
     add_launch_test(launch_tests/test_proxy_lifecycle_driver.py)
     add_launch_test(launch_tests/test_fake_cia402_csv.py)
+    add_launch_test(launch_tests/test_fake_cia402_quick_stop.py)
   endif()
 endif()
 
