@@ -23,6 +23,10 @@
             <joint name="${prefix}node_2">
                 <param name="node_id">3</param>
             </joint>
+            <!-- second axis on node_1's device, sharing the node's CANopen interfaces -->
+            <joint name="${prefix}node_1_axis_2">
+                <param name="node_id">2</param>
+            </joint>
         </ros2_control>
 
     </xacro:macro>

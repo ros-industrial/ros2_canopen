@@ -33,6 +33,7 @@
 
 #include "canopen_core/device_container.hpp"
 #include "canopen_proxy_driver/proxy_driver.hpp"
+#include "canopen_ros2_control/helpers.hpp"
 #include "canopen_ros2_control/visibility_control.h"
 #include "hardware_interface/handle.hpp"
 #include "hardware_interface/hardware_info.hpp"
@@ -174,45 +175,40 @@ struct WORos2ControlCoData : public Ros2ControlCOData
     return ret_val;
   }
 
-  void prepare_data()
+  // Returns false, leaving original_data unchanged, if index, subindex or data do not fit their
+  // CANopen type (NaN, infinite or out of range): converting them would be undefined behavior.
+  bool prepare_data()
   {
-    original_data.index_ = static_cast<uint16_t>(index);
-    original_data.subindex_ = static_cast<uint8_t>(subindex);
+    ros2_canopen::COData co_data{};
+    bool valid = to_co_value(index, co_data.index_) && to_co_value(subindex, co_data.subindex_);
 
     if (co_type == "bool")
     {
-      bool bool_data = static_cast<bool>(data);
-      std::memcpy(&original_data.data_, &bool_data, sizeof(bool));
+      valid = valid && to_co_data<bool>(co_data.data_);
     }
     else if (co_type == "int8_t")
     {
-      int8_t int8_data = static_cast<int8_t>(data);
-      std::memcpy(&original_data.data_, &int8_data, sizeof(int8_t));
+      valid = valid && to_co_data<int8_t>(co_data.data_);
     }
     else if (co_type == "uint8_t")
     {
-      uint8_t uint8_data = static_cast<uint8_t>(data);
-      std::memcpy(&original_data.data_, &uint8_data, sizeof(uint8_t));
+      valid = valid && to_co_data<uint8_t>(co_data.data_);
     }
     else if (co_type == "int16_t")
     {
-      int16_t int16_data = static_cast<int16_t>(data);
-      std::memcpy(&original_data.data_, &int16_data, sizeof(int16_t));
+      valid = valid && to_co_data<int16_t>(co_data.data_);
     }
     else if (co_type == "uint16_t")
     {
-      uint16_t uint16_data = static_cast<uint16_t>(data);
-      std::memcpy(&original_data.data_, &uint16_data, sizeof(uint16_t));
+      valid = valid && to_co_data<uint16_t>(co_data.data_);
     }
     else if (co_type == "int32_t")
     {
-      int32_t int32_data = static_cast<int32_t>(data);
-      std::memcpy(&original_data.data_, &int32_data, sizeof(int32_t));
+      valid = valid && to_co_data<int32_t>(co_data.data_);
     }
     else if (co_type == "uint32_t")
     {
-      uint32_t uint32_data = static_cast<uint32_t>(data);
-      std::memcpy(&original_data.data_, &uint32_data, sizeof(uint32_t));
+      valid = valid && to_co_data<uint32_t>(co_data.data_);
     }
     else
     {
@@ -222,8 +218,40 @@ struct WORos2ControlCoData : public Ros2ControlCOData
         "erroneous data! Please contribute or by maintainers a cookie and hope they implement it "
         "for you!",
         co_type.c_str());
-      original_data.data_ = static_cast<uint32_t>(data);
+      valid = valid && to_co_value(data, co_data.data_);
     }
+
+    if (valid)
+    {
+      original_data = co_data;
+    }
+    return valid;
+  }
+
+private:
+  template <typename T>
+  static bool to_co_value(double value, T & out)
+  {
+    // false for NaN as well
+    if (!(value >= std::numeric_limits<T>::lowest() && value <= std::numeric_limits<T>::max()))
+    {
+      return false;
+    }
+    out = static_cast<T>(value);
+    return true;
+  }
+
+  // T is stored in the low bytes of data_; the remaining bytes stay zero
+  template <typename T>
+  bool to_co_data(uint32_t & out) const
+  {
+    T value;
+    if (!to_co_value(data, value))
+    {
+      return false;
+    }
+    std::memcpy(&out, &value, sizeof(T));
+    return true;
   }
 };
 
@@ -252,17 +280,11 @@ struct Ros2ControlEmcyData
     std::memcpy(&er_data, &e.er, sizeof(uint8_t));
     error_register = static_cast<double>(er_data);
 
-    uint16_t msef_data;
-    std::memcpy(&msef_data, &e.msef[0], sizeof(uint16_t));
-    manufacturer_error_code1 = static_cast<double>(msef_data);
-    std::memcpy(&msef_data, &e.msef[1], sizeof(uint16_t));
-    manufacturer_error_code2 = static_cast<double>(msef_data);
-    std::memcpy(&msef_data, &e.msef[2], sizeof(uint16_t));
-    manufacturer_error_code3 = static_cast<double>(msef_data);
-    std::memcpy(&msef_data, &e.msef[3], sizeof(uint16_t));
-    manufacturer_error_code4 = static_cast<double>(msef_data);
-    std::memcpy(&msef_data, &e.msef[4], sizeof(uint16_t));
-    manufacturer_error_code5 = static_cast<double>(msef_data);
+    manufacturer_error_code1 = static_cast<double>(e.msef[0]);
+    manufacturer_error_code2 = static_cast<double>(e.msef[1]);
+    manufacturer_error_code3 = static_cast<double>(e.msef[2]);
+    manufacturer_error_code4 = static_cast<double>(e.msef[3]);
+    manufacturer_error_code5 = static_cast<double>(e.msef[4]);
   }
 
   double error_code;                // read-only
@@ -427,10 +449,12 @@ public:
     const hardware_interface::HardwareComponentInterfaceParams & params) override;
 
   CANOPEN_ROS2_CONTROL__VISIBILITY_PUBLIC
-  std::vector<hardware_interface::StateInterface> export_state_interfaces() override;
+  std::vector<hardware_interface::InterfaceDescription>
+  export_unlisted_state_interface_descriptions() override;
 
   CANOPEN_ROS2_CONTROL__VISIBILITY_PUBLIC
-  std::vector<hardware_interface::CommandInterface> export_command_interfaces() override;
+  std::vector<hardware_interface::InterfaceDescription>
+  export_unlisted_command_interface_descriptions() override;
 
   CANOPEN_ROS2_CONTROL__VISIBILITY_PUBLIC
   hardware_interface::CallbackReturn on_configure(
@@ -463,6 +487,15 @@ public:
 protected:
   std::shared_ptr<ros2_canopen::DeviceContainer> device_container_;
   std::shared_ptr<rclcpp::executors::MultiThreadedExecutor> executor_;
+  // canopen data exposed as interfaces, synced with the ros2_control handles in read()/write()
+  std::vector<InterfaceBinding> state_bindings_;
+  std::vector<InterfaceBinding> command_bindings_;
+  virtual std::vector<InterfaceBinding> export_state_bindings();
+  virtual std::vector<InterfaceBinding> export_command_bindings();
+  void publish_states();
+  void fetch_commands();
+  void publish_commands();
+
   // can stuff
   std::map<uint16_t, CanopenNodeData> canopen_data_;
   // threads
@@ -471,6 +504,8 @@ protected:
 
   void spin();
   void clean();
+  // stores an EMCY in the node's emcy/* state interfaces and logs it; runs on driver threads
+  void on_emcy(const ros2_canopen::COEmcy & emcy, uint8_t node_id);
 
 private:
   void initDeviceContainer();
