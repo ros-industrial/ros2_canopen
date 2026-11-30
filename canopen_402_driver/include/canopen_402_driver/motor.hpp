@@ -168,8 +168,11 @@ public:
    *
    * This function disables the drive. This means it attempts to bring the
    * device to switched on state (CIA402): operation is disabled, the power
-   * stage stays switched on.
-   *
+   * stage stays switched on. A drive below Switched On (Switch On Disabled,
+   * Ready To Switch On) is already disabled and stays there. From Quick Stop
+   * Active, which has no transition to Switched On, it waits for standstill
+   * (statusword bit 10) and switches the voltage off (transition 12, Switch On
+   * Disabled).
    */
   bool handleDisable();
 
