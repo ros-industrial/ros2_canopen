@@ -76,8 +76,8 @@ struct Cia402Data
       channel = static_cast<uint8_t>(std::stoi(joint_channel_param->second));
       RCLCPP_INFO(
         rclcpp::get_logger(joint_name),
-        "Node id for '%s' is '%u', channel is '%u' (from URDF joint param)",
-        joint.name.c_str(), node_id, channel);
+        "Node id for '%s' is '%u', channel is '%u' (from URDF joint param)", joint.name.c_str(),
+        node_id, channel);
     }
     else if (config["channel"])
     {
