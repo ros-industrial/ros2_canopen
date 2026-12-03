@@ -18,6 +18,8 @@
 #define CANOPEN_ROS2_CONTROL__CIA402_DATA_HPP_
 #include <yaml-cpp/yaml.h>
 #include <cstdint>
+#include <exception>
+#include <limits>
 #include <memory>
 #include <string>
 #include "canopen_402_driver/base.hpp"
@@ -73,7 +75,29 @@ struct Cia402Data
     auto joint_channel_param = joint.parameters.find("channel");
     if (joint_channel_param != joint.parameters.end())
     {
-      channel = static_cast<uint8_t>(std::stoi(joint_channel_param->second));
+      int channel_value = -1;
+      try
+      {
+        size_t parsed_chars = 0;
+        channel_value = std::stoi(joint_channel_param->second, &parsed_chars);
+        if (parsed_chars != joint_channel_param->second.size())
+        {
+          channel_value = -1;
+        }
+      }
+      catch (const std::exception &)
+      {
+        channel_value = -1;
+      }
+      if (channel_value < 0 || channel_value > std::numeric_limits<uint8_t>::max())
+      {
+        RCLCPP_ERROR(
+          rclcpp::get_logger(joint_name),
+          "Invalid channel '%s' for '%s', expected an integer between 0 and 255",
+          joint_channel_param->second.c_str(), joint.name.c_str());
+        return false;
+      }
+      channel = static_cast<uint8_t>(channel_value);
       RCLCPP_INFO(
         rclcpp::get_logger(joint_name),
         "Node id for '%s' is '%u', channel is '%u' (from URDF joint param)", joint.name.c_str(),
