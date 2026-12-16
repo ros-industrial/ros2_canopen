@@ -5,6 +5,7 @@ target_include_directories(test_driver_component PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/../include/
 )
 target_link_libraries(test_driver_component
+  node_canopen_cia402_driver
   ${canopen_interfaces_TARGETS}
   ${sensor_msgs_TARGETS}
   canopen_base_driver::base_driver
