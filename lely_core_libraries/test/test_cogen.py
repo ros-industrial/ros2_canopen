@@ -17,6 +17,7 @@ import os
 import sys
 
 import yaml
+import pytest
 
 BUS = """
 master: {node_id: 1, driver: "ros2_canopen::MasterDriver", package: "canopen_master_driver"}
@@ -38,6 +39,9 @@ nodes:
 """
 
 
+MASTER = 'master: {node_id: 1, driver: "ros2_canopen::MasterDriver", package: "p"}\n'
+
+
 def run_cogen(tmp_path, monkeypatch, bus):
     path = os.path.join(os.path.dirname(__file__), "..", "cogen", "cogen.py")
     spec = importlib.util.spec_from_file_location("cogen_under_test", path)
@@ -50,6 +54,43 @@ def run_cogen(tmp_path, monkeypatch, bus):
     monkeypatch.setattr(sys, "argv", argv)
     cogen.main()
     return yaml.safe_load(out.read_text())
+
+
+@pytest.mark.parametrize(
+    "bus, reason",
+    [
+        # flat layout without `nodes` (upstream issue #330)
+        (MASTER + "joint_1: {node_id: 2}\n", "no 'nodes' entry"),
+        ("nodes: {joint_1: {node_id: 2}}\n", "no 'master' entry"),
+        # `nodes` written as a list (upstream issue #232)
+        (MASTER + "nodes:\n  - joint_1: {node_id: 2}\n", "'nodes' must be a mapping"),
+        (MASTER + "nodes: {joint_1: [2]}\n", "node 'joint_1' must be a mapping"),
+        (MASTER + "nodes:\n", "'nodes' is empty"),
+        (MASTER + "nodes: {}\n", "'nodes' is empty"),
+        (MASTER + "nodes: {master: {node_id: 2}}\n", "cannot be called 'master'"),
+        ("master:\nnodes: {joint_1: {node_id: 2}}\n", "'master' must be a mapping"),
+        (MASTER + "options: [dcf_path]\nnodes: {joint_1: {node_id: 2}}\n", "'options' must be"),
+        # an empty bus.yml
+        ("", "must be a mapping with"),
+        (MASTER + "defaults: [period]\nnodes: {joint_1: {node_id: 2}}\n", "'defaults' must be"),
+    ],
+)
+def test_bad_bus_config_fails(tmp_path, monkeypatch, capsys, bus, reason):
+    with pytest.raises(SystemExit) as exit_info:
+        run_cogen(tmp_path, monkeypatch, bus)
+    assert exit_info.value.code not in (0, None)
+    message = str(exit_info.value.code) + capsys.readouterr().err
+    assert str(tmp_path / "bus.yml") in message
+    assert reason in message
+    assert not (tmp_path / "out.yml").exists()
+
+
+def test_empty_defaults_and_options_sections(tmp_path, monkeypatch):
+    # a section with every line commented out is None
+    bus = MASTER + "options:\ndefaults:\nnodes: {joint_1: {node_id: 2}}\n"
+    res = run_cogen(tmp_path, monkeypatch, bus)
+    assert res["joint_1"] == {"node_id": 2}
+    assert res["options"] == {}
 
 
 def test_node_entries_override_defaults(tmp_path, monkeypatch):

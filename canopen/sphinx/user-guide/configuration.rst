@@ -57,9 +57,9 @@ The YAML configuration file has the following sections:
     []
 
   nodes: # Configurations for all slave nodes
-    - [device_name]:
-        [configuration item]: [value]
-        [...]
+    [device_name]:
+      [configuration item]: [value]
+      [...]
 
 
 Options Section
