@@ -123,7 +123,10 @@ Additional parameters that can be used in bus.yml for this driver.
     - Refresh period for 402 state machine. Should be similar to sync period of master.
   * - switching_state
     - int
-    - The state to switch the operation mode in.
+    - The state to switch the operation mode in: 2 (Switch On Disabled), 3 (Ready To Switch On), 4 (Switched On) or 5 (Operation Enable). Default: 5. Other values fail configure.
+  * - num_channels
+    - int
+    - Number of axes of a multi-axis device, 1 to 8 (CiA 402 axes 0 to 7, axis n at 0x6000 + n * 0x800). Default: 1. Other values fail configure.
   * - scale_pos_to_dev
     - double
     - Scaling factor to convert from SI units to device units for position.
