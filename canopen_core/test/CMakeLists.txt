@@ -150,3 +150,6 @@ target_link_libraries(test_errors
     rclcpp_components::component_manager
     rclcpp_lifecycle::rclcpp_lifecycle
 )
+
+find_package(launch_testing_ament_cmake REQUIRED)
+add_launch_test(test_device_container_node.py)

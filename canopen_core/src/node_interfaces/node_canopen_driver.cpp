@@ -35,6 +35,7 @@ void ros2_canopen::node_interfaces::NodeCanopenDriver<rclcpp::Node>::demand_set_
     {
       RCLCPP_ERROR(
         node_->get_logger(), "Interrupted while waiting for init_driver service. Exiting.");
+      throw DriverException("Interrupted while waiting for init_driver service.");
     }
     RCLCPP_INFO(node_->get_logger(), "init_driver service not available, waiting again...");
   }
@@ -78,6 +79,7 @@ void ros2_canopen::node_interfaces::NodeCanopenDriver<
     {
       RCLCPP_ERROR(
         node_->get_logger(), "Interrupted while waiting for init_driver service. Exiting.");
+      throw DriverException("Interrupted while waiting for init_driver service.");
     }
     RCLCPP_INFO(node_->get_logger(), "init_driver service not available, waiting again...");
   }

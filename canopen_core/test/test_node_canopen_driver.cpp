@@ -12,6 +12,10 @@
 //    See the License for the specific language governing permissions and
 //    limitations under the License.
 
+#include <chrono>
+#include <future>
+#include <thread>
+
 #include "canopen_core/driver_node.hpp"
 #include "canopen_core/node_interfaces/node_canopen_driver.hpp"
 #include "gmock/gmock.h"
@@ -40,6 +44,7 @@ public:
   FRIEND_TEST(NodeCanopenDriverTest, test_cleanup);
   FRIEND_TEST(NodeCanopenDriverTest, test_cleanup_failures);
   FRIEND_TEST(NodeCanopenDriverTest, test_shutdown);
+  FRIEND_TEST(NodeCanopenDriverTest, test_demand_set_master_ends_on_shutdown);
 
   MockNodeCanopenDriver(rclcpp::Node * node) : NodeCanopenDriver<NODETYPE>(node) {}
   MOCK_METHOD0_T(add_to_master, void());
@@ -79,6 +84,38 @@ public:
 };
 
 TEST_F(NodeCanopenDriverTest, test_construct) { EXPECT_EQ(node.get(), node_canopen_driver->node_); }
+
+TEST_F(NodeCanopenDriverTest, test_demand_set_master_ends_on_shutdown)
+{
+  node_canopen_driver->configured_.store(true);
+  node_canopen_driver->container_name_ = "/nowhere";
+  node_canopen_driver->non_transmit_timeout_ = std::chrono::milliseconds(10);
+  auto done = std::make_shared<std::promise<void>>();
+  auto result = done->get_future();
+  std::thread worker(
+    [driver = node_canopen_driver, node = node, done]()
+    {
+      try
+      {
+        driver->demand_set_master();
+        done->set_value();
+      }
+      catch (...)
+      {
+        done->set_exception(std::current_exception());
+      }
+    });
+  std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  rclcpp::shutdown();
+  if (result.wait_for(std::chrono::seconds(1)) != std::future_status::ready)
+  {
+    worker.detach();  // a loop that never ends fails the test instead of hanging it
+    FAIL() << "demand_set_master() did not return after rclcpp::shutdown()";
+  }
+  worker.join();
+  // DriverException, or RCLError if the thread only starts after the shutdown
+  EXPECT_THROW(result.get(), std::exception);
+}
 
 TEST_F(NodeCanopenDriverTest, test_init)
 {

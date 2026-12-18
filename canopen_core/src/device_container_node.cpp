@@ -22,11 +22,25 @@ int main(int argc, char const * argv[])
   rclcpp::init(argc, argv);
   auto exec = std::make_shared<rclcpp::executors::MultiThreadedExecutor>();
   auto device_container = std::make_shared<DeviceContainer>(exec);
-  std::thread spinThread([&device_container]() { device_container->init(); });
+  bool init_failed = false;  // read only after spinThread.join()
+  std::thread spinThread(
+    [&device_container, &init_failed]()
+    {
+      try
+      {
+        device_container->init();
+      }
+      catch (const std::exception & e)
+      {
+        RCLCPP_FATAL(device_container->get_logger(), "Initialization failed: %s", e.what());
+        init_failed = true;
+        rclcpp::shutdown();  // ends exec->spin() below
+      }
+    });
   exec->add_node(device_container);
   exec->spin();
   spinThread.join();
   device_container->shutdown();
   rclcpp::shutdown();
-  return 0;
+  return init_failed ? 1 : 0;
 }
