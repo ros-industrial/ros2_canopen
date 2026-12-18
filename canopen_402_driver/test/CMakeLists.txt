@@ -1,3 +1,10 @@
+ament_add_gtest(test_input_checks
+test_input_checks.cpp
+)
+target_link_libraries(test_input_checks
+  node_canopen_cia402_driver
+)
+
 ament_add_gtest(test_driver_component
 test_driver_component.cpp
 )
