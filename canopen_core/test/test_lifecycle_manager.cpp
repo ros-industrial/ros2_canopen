@@ -41,6 +41,7 @@ public:
   FRIEND_TEST(LifecycleManagerTest, test_bring_up_all);
   FRIEND_TEST(LifecycleManagerTest, test_bring_up_all_fail_master);
   FRIEND_TEST(LifecycleManagerTest, test_bring_up_all_fail_driver);
+  FRIEND_TEST(LifecycleManagerTest, test_master_found_by_exact_name);
   FRIEND_TEST(LifecycleManagerTest, test_bring_down_all);
   FRIEND_TEST(LifecycleManagerTest, test_bring_down_all_fail_master);
   FRIEND_TEST(LifecycleManagerTest, test_bring_down_all_fail_driver);
@@ -315,6 +316,25 @@ TEST_F(LifecycleManagerTest, test_bring_up_all_fail_driver)
   EXPECT_CALL(*lifecycle_manager, bring_up_master()).Times(1).WillOnce(Return(true));
   EXPECT_CALL(*lifecycle_manager, bring_up_driver(_)).Times(1).WillRepeatedly(Return(false));
   EXPECT_FALSE(lifecycle_manager->bring_up_all());
+}
+
+TEST_F(LifecycleManagerTest, test_master_found_by_exact_name)
+{
+  std::string file_name("bus_configs/good_master_and_master_named_driver.yml");
+  auto cmanager = std::make_shared<ConfigurationManager>(file_name);
+  cmanager->init_config();
+  lifecycle_manager->init(cmanager);
+  EXPECT_CALL(*lifecycle_manager, load_from_config());
+  EXPECT_TRUE(lifecycle_manager->load_from_config());
+  // only the device named exactly "master" is the master
+  EXPECT_EQ(lifecycle_manager->master_id_, 1U);
+
+  EXPECT_CALL(*lifecycle_manager, bring_up_all);
+  EXPECT_CALL(*lifecycle_manager, bring_up_master()).Times(1).WillOnce(Return(true));
+  EXPECT_CALL(*lifecycle_manager, bring_up_driver("master_gripper"))
+    .Times(1)
+    .WillOnce(Return(true));
+  EXPECT_TRUE(lifecycle_manager->bring_up_all());
 }
 
 TEST_F(LifecycleManagerTest, test_bring_down_all)

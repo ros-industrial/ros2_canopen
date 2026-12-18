@@ -231,7 +231,7 @@ bool DeviceContainer::load_master()
   // Find master in configuration
   for (auto it = devices.begin(); it != devices.end(); it++)
   {
-    if (it->find("master") != std::string::npos && !master_found)
+    if (*it == "master" && !master_found)
     {
       auto node_id = config_->get_entry<uint16_t>(*it, "node_id");
       auto driver_name = config_->get_entry<std::string>(*it, "driver");
@@ -290,7 +290,7 @@ bool DeviceContainer::load_drivers()
 
   for (auto it = devices.begin(); it != devices.end(); it++)
   {
-    if (it->find("master") == std::string::npos && it->find("options") == std::string::npos)
+    if (*it != "master")
     {
       auto node_id = config_->get_entry<uint16_t>(*it, "node_id");
       auto driver_name = config_->get_entry<std::string>(*it, "driver");
