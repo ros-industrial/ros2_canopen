@@ -135,11 +135,18 @@ class TestFaultInjection(unittest.TestCase):
         request = COWrite.Request(index=index, subindex=subindex, data=value)
         self.assertTrue(self.call(DEVICE + "sdo_write", COWrite, request).success)
 
+    def error_register(self):
+        res = self.call(DEVICE + "sdo_read", CORead, CORead.Request(index=0x1001, subindex=0))
+        self.assertTrue(res.success)
+        return res.data
+
     def test_1_injected_fault_shows_in_the_statusword(self):
         self.assertTrue(self.trigger(DEVICE + "init"))
         self.wait_state(OPERATION_ENABLED)
         self.assertTrue(self.trigger(SLAVE + "inject_fault"))
         self.wait_state(FAULT)
+        # CiA 301: an error sets bit 0 (generic error) of the error register and sends an EMCY
+        self.assertEqual(self.error_register() & 1, 1)
 
     def test_2_fault_stays_until_reset(self):
         time.sleep(1.0)
@@ -148,6 +155,8 @@ class TestFaultInjection(unittest.TestCase):
     def test_3_recover_resets_and_motion_resumes(self):
         self.assertTrue(self.trigger(DEVICE + "recover"))
         self.wait_state(OPERATION_ENABLED)
+        # the fault reset clears the error (EMCY 0x0000, CiA 301)
+        self.assertEqual(self.error_register(), 0)
         self.assertTrue(self.trigger(DEVICE + "position_mode"))
         start = self.position()
         target = COTargetDouble.Request(target=0.2)
