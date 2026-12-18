@@ -34,6 +34,15 @@ TEST(MasterErrorTest, test_what)
   EXPECT_TRUE(std::string("hello").compare(test_obj.what()) == 0);
 }
 
+TEST(ErrorTest, test_what_through_std_exception)
+{
+  // callers catch these as std::exception, so what() must override the virtual
+  auto what = [](const std::exception & e) { return std::string(e.what()); };
+  EXPECT_EQ(what(DriverException("driver failed")), "driver failed");
+  EXPECT_EQ(what(MasterException("master failed")), "master failed");
+  EXPECT_EQ(what(DeviceContainerException("container failed")), "container failed");
+}
+
 TEST(DeviceContainerErrorTest, test_what)
 {
   DeviceContainerException test_obj("hello");
