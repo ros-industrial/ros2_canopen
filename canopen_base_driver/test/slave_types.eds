@@ -16,8 +16,9 @@ SupportedObjects=1
 1=0x1017
 
 [ManufacturerObjects]
-SupportedObjects=1
+SupportedObjects=2
 1=0x2000
+2=0x4000
 
 [1000]
 ParameterName=Device type
@@ -58,3 +59,10 @@ ParameterName=VISIBLE_STRING object
 DataType=0x0009
 AccessType=rw
 DefaultValue=test
+
+[4000]
+ParameterName=UNSIGNED64 object, mapped to the master's TPDO 2 by master.dcf
+DataType=0x001B
+AccessType=rw
+PDOMapping=1
+DefaultValue=0

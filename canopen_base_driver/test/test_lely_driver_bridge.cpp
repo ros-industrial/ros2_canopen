@@ -13,12 +13,16 @@
 //    limitations under the License.
 
 #include <gtest/gtest.h>
+#include <cstring>
+#include <fstream>
 #include <functional>
 #include <lely/ev/loop.hpp>
 #include <lely/io2/posix/poll.hpp>
 #include <lely/io2/sys/io.hpp>
 #include <lely/io2/sys/timer.hpp>
 #include <lely/io2/vcan.hpp>
+#include <sstream>
+#include <string>
 #include <system_error>
 #include <thread>
 #include "canopen_base_driver/lely_driver_bridge.hpp"
@@ -31,9 +35,11 @@ struct TestBridge : ros2_canopen::LelyDriverBridge
 {
   using ros2_canopen::LelyDriverBridge::LelyDriverBridge;
   using ros2_canopen::LelyDriverBridge::OnBoot;
+  using ros2_canopen::LelyDriverBridge::OnRpdoWrite;
   using ros2_canopen::LelyDriverBridge::running;
   using ros2_canopen::LelyDriverBridge::sdo_cond;
   using ros2_canopen::LelyDriverBridge::sdo_mutex;
+  using ros2_canopen::LelyDriverBridge::tpdo_mapped;
 };
 
 // True if the future is already ready and holds an SdoError with this abort code.
@@ -81,6 +87,33 @@ bool returns_within_1s(TestBridge & bridge, const std::function<void()> & call)
   }
   t.join();
   return returned;
+}
+
+// Writes a copy of the file `from` to `to` with the first `old_text` replaced by `new_text`.
+void copy_replacing(
+  const std::string & from, const std::string & to, const std::string & old_text,
+  const std::string & new_text)
+{
+  std::stringstream text;
+  text << std::ifstream(from).rdbuf();
+  std::string s = text.str();
+  auto pos = s.find(old_text);
+  ASSERT_NE(pos, std::string::npos) << old_text << " not in " << from;
+  s.replace(pos, old_text.size(), new_text);
+  std::ofstream(to) << s;
+}
+
+// Number of frames with this CAN-ID that arrived on the channel so far.
+int count_frames(lely::io::VirtualCanChannel & chan, uint32_t id)
+{
+  int n = 0;
+  can_msg msg;
+  std::error_code ec;
+  while (chan.read(&msg, nullptr, nullptr, 0, ec) == 1)
+  {
+    n += msg.id == id;
+  }
+  return n;
 }
 
 // A master on a virtual CAN bus without a slave: Boot() never produces an OnBoot().
@@ -198,4 +231,70 @@ TEST_F(LelyDriverBridgeBoot, RefusedTypedSdoReadFailsAndReleasesNextSdo)
   EXPECT_TRUE(f.valid() && holds_sdo_error(std::move(f), SdoErrc::NO_SDO));
   EXPECT_TRUE(
     returns_within_1s(*bridge_, [&] { bridge_->async_sdo_read_typed<uint16_t>(0x1017, 0); }));
+}
+
+// An RPDO write of a type the bridge cannot read must not be published as 0.
+TEST_F(LelyDriverBridgeBoot, UnsupportedTypeRpdoWriteIsNotPublished)
+{
+  TestBridge types(exec_, *master_, 3, "types", "slave_types.eds", "");
+  types.OnRpdoWrite(0x2000, 0);
+  EXPECT_FALSE(types.get_rpdo_queue()->try_pop().has_value());
+}
+
+// A TPDO write of a type the bridge cannot convert must not send the PDO with the old value.
+TEST_F(LelyDriverBridgeBoot, UnsupportedTypeTpdoWriteIsNotSent)
+{
+  lely::io::VirtualCanChannel bus{ctx_, exec_};
+  bus.open(ctrl_);
+  // master.dcf maps node 3's 0x4000:00 into the master's TPDO 2 (CAN-ID 0x203);
+  // slave_types.eds declares it UNSIGNED64.
+  TestBridge types(exec_, *master_, 3, "types", "slave_types.eds", "");
+  master_->Reset();
+  loop_.run_for(std::chrono::milliseconds(50));
+  count_frames(bus, 0x203);
+
+  // The PDO itself can be sent, so a missing frame below comes from tpdo_transmit.
+  types.tpdo_mapped[0x4000][0].WriteEvent();
+  loop_.run_for(std::chrono::milliseconds(50));
+  ASSERT_EQ(count_frames(bus, 0x203), 1);
+
+  types.tpdo_transmit({0x4000, 0, 1});
+  loop_.run_for(std::chrono::milliseconds(50));
+  EXPECT_EQ(count_frames(bus, 0x203), 0);
+}
+
+// A REAL32 TPDO write must send the new value.
+TEST_F(LelyDriverBridgeBoot, Real32TpdoWriteSendsTheValue)
+{
+  // The same mapping as above, with the master's 2201:01 and node 3's 4000:00 as REAL32.
+  copy_replacing(
+    "master.dcf", "master_real32.dcf",
+    "proxy_device_2: UNSIGNED32 received by slave\nDataType=0x0007",
+    "proxy_device_2: UNSIGNED32 received by slave\nDataType=0x0008");
+  copy_replacing("slave_types.eds", "slave_real32.eds", "DataType=0x001B", "DataType=0x0008");
+  bridge_.reset();
+  master_ = std::make_unique<lely::canopen::AsyncMaster>(timer_, chan_, "master_real32.dcf", "", 1);
+  lely::io::VirtualCanChannel bus{ctx_, exec_};
+  bus.open(ctrl_);
+  TestBridge real32(exec_, *master_, 3, "real32", "slave_real32.eds", "");
+  master_->Reset();
+  loop_.run_for(std::chrono::milliseconds(50));
+  count_frames(bus, 0x203);
+
+  const float value = 1.5f;
+  uint32_t bits;
+  std::memcpy(&bits, &value, sizeof(bits));
+  real32.tpdo_transmit({0x4000, 0, bits});
+  loop_.run_for(std::chrono::milliseconds(50));
+  can_msg msg;
+  std::error_code ec;
+  int frames = 0;
+  while (bus.read(&msg, nullptr, nullptr, 0, ec) == 1)
+  {
+    if (msg.id != 0x203) continue;
+    ++frames;
+    ASSERT_EQ(msg.len, 4);
+    EXPECT_EQ(std::memcmp(msg.data, &bits, 4), 0);
+  }
+  EXPECT_EQ(frames, 1);
 }
