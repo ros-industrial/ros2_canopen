@@ -223,10 +223,7 @@ void LelyDriverBridge::OnEmcy(uint16_t eec, uint8_t er, uint8_t msef[5]) noexcep
 std::future<bool> LelyDriverBridge::async_sdo_write(COData data)
 {
   std::unique_lock<std::mutex> lck(sdo_mutex);
-  if (running)
-  {
-    sdo_cond.wait(lck);
-  }
+  sdo_cond.wait(lck, [this] { return !running; });
   running = true;
 
   sdo_write_data_promise = std::make_shared<std::promise<bool>>();
@@ -238,6 +235,7 @@ std::future<bool> LelyDriverBridge::async_sdo_write(COData data)
               << " object does not exist" << std::endl;
     this->sdo_write_data_promise->set_value(false);
     this->running = false;
+    this->sdo_cond.notify_one();
     return sdo_write_data_promise->get_future();
   }
   uint8_t co_def = (uint8_t)sub->getType();
@@ -270,14 +268,14 @@ std::future<bool> LelyDriverBridge::async_sdo_write(COData data)
         this->submit_write<float>(data);
         break;
       default:
-        std::cerr << "Unsupported CO_DEFTYPE: " << std::hex << (unsigned int)co_def << std::endl;
-        break;
+        throw lely::canopen::SdoError(
+          this->get_id(), data.index_, data.subindex_, lely::canopen::SdoErrc::TYPE_LEN,
+          "unsupported data type");
     }
   }
-  catch (lely::canopen::SdoError & e)
+  catch (const std::exception &)
   {
-    this->sdo_write_data_promise->set_exception(lely::canopen::make_sdo_exception_ptr(
-      this->get_id(), data.index_, data.subindex_, e.code(), "AsyncDownload"));
+    this->sdo_write_data_promise->set_exception(std::current_exception());
     this->running = false;
     this->sdo_cond.notify_one();
   }
@@ -288,10 +286,7 @@ std::future<bool> LelyDriverBridge::async_sdo_write(COData data)
 std::future<COData> LelyDriverBridge::async_sdo_read(COData data)
 {
   std::unique_lock<std::mutex> lck(sdo_mutex);
-  if (running)
-  {
-    sdo_cond.wait(lck);
-  }
+  sdo_cond.wait(lck, [this] { return !running; });
   running = true;
 
   sdo_read_data_promise = std::make_shared<std::promise<COData>>();
@@ -311,6 +306,7 @@ std::future<COData> LelyDriverBridge::async_sdo_read(COData data)
       this->sdo_read_data_promise->set_exception(std::current_exception());
     }
     this->running = false;
+    this->sdo_cond.notify_one();
     return sdo_read_data_promise->get_future();
   }
   uint8_t co_def = (uint8_t)sub->getType();
@@ -343,14 +339,14 @@ std::future<COData> LelyDriverBridge::async_sdo_read(COData data)
         this->submit_read<float>(data);
         break;
       default:
-        std::cerr << "Unsupported CO_DEFTYPE: " << std::hex << (unsigned int)co_def << std::endl;
-        break;
+        throw lely::canopen::SdoError(
+          this->get_id(), data.index_, data.subindex_, lely::canopen::SdoErrc::TYPE_LEN,
+          "unsupported data type");
     }
   }
-  catch (lely::canopen::SdoError & e)
+  catch (const std::exception &)
   {
-    this->sdo_read_data_promise->set_exception(lely::canopen::make_sdo_exception_ptr(
-      this->get_id(), data.index_, data.subindex_, e.code(), "AsyncUpload"));
+    this->sdo_read_data_promise->set_exception(std::current_exception());
     this->running = false;
     this->sdo_cond.notify_one();
   }

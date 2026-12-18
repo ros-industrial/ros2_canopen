@@ -457,10 +457,7 @@ public:
   std::future<bool> async_sdo_write_typed(uint16_t idx, uint8_t subidx, T value)
   {
     std::unique_lock<std::mutex> lck(sdo_mutex);
-    if (running)
-    {
-      sdo_cond.wait(lck);
-    }
+    sdo_cond.wait(lck, [this] { return !running; });
     running = true;
 
     auto prom = std::make_shared<std::promise<bool>>();
@@ -476,26 +473,35 @@ public:
       return prom->get_future();
     }
 
-    this->SubmitWrite(
-      idx, subidx, value,
-      [this, value, prom](uint8_t id, uint16_t idx, uint8_t subidx, ::std::error_code ec) mutable
-      {
-        if (ec)
+    try
+    {
+      this->SubmitWrite(
+        idx, subidx, value,
+        [this, value, prom](uint8_t id, uint16_t idx, uint8_t subidx, ::std::error_code ec) mutable
         {
-          prom->set_exception(
-            lely::canopen::make_sdo_exception_ptr(id, idx, subidx, ec, "AsyncDownload"));
-        }
-        else
-        {
-          std::scoped_lock<std::mutex> lck(this->dictionary_mutex_);
-          this->dictionary_->setVal<T>(idx, subidx, value);
-          prom->set_value(true);
-        }
-        std::unique_lock<std::mutex> lck(this->sdo_mutex);
-        this->running = false;
-        this->sdo_cond.notify_one();
-      },
-      this->sdo_timeout);
+          if (ec)
+          {
+            prom->set_exception(
+              lely::canopen::make_sdo_exception_ptr(id, idx, subidx, ec, "AsyncDownload"));
+          }
+          else
+          {
+            std::scoped_lock<std::mutex> lck(this->dictionary_mutex_);
+            this->dictionary_->setVal<T>(idx, subidx, value);
+            prom->set_value(true);
+          }
+          std::unique_lock<std::mutex> lck(this->sdo_mutex);
+          this->running = false;
+          this->sdo_cond.notify_one();
+        },
+        this->sdo_timeout);
+    }
+    catch (const std::exception &)
+    {
+      prom->set_exception(std::current_exception());
+      this->running = false;
+      this->sdo_cond.notify_one();
+    }
     return prom->get_future();
   }
 
@@ -543,10 +549,7 @@ public:
   std::future<T> async_sdo_read_typed(uint16_t idx, uint8_t subidx)
   {
     std::unique_lock<std::mutex> lck(sdo_mutex);
-    if (running)
-    {
-      sdo_cond.wait(lck);
-    }
+    sdo_cond.wait(lck, [this] { return !running; });
     running = true;
 
     auto prom = std::make_shared<std::promise<T>>();
@@ -568,26 +571,36 @@ public:
       this->sdo_cond.notify_one();
       return prom->get_future();
     }
-    this->SubmitRead<T>(
-      idx, subidx,
-      [this, prom](uint8_t id, uint16_t idx, uint8_t subidx, ::std::error_code ec, T value) mutable
-      {
-        if (ec)
+    try
+    {
+      this->SubmitRead<T>(
+        idx, subidx,
+        [this, prom](
+          uint8_t id, uint16_t idx, uint8_t subidx, ::std::error_code ec, T value) mutable
         {
-          prom->set_exception(
-            lely::canopen::make_sdo_exception_ptr(id, idx, subidx, ec, "AsyncUpload"));
-        }
-        else
-        {
-          std::scoped_lock<std::mutex> lck(this->dictionary_mutex_);
-          this->dictionary_->setVal<T>(idx, subidx, value);
-          prom->set_value(value);
-        }
-        std::unique_lock<std::mutex> lck(this->sdo_mutex);
-        this->running = false;
-        this->sdo_cond.notify_one();
-      },
-      this->sdo_timeout);
+          if (ec)
+          {
+            prom->set_exception(
+              lely::canopen::make_sdo_exception_ptr(id, idx, subidx, ec, "AsyncUpload"));
+          }
+          else
+          {
+            std::scoped_lock<std::mutex> lck(this->dictionary_mutex_);
+            this->dictionary_->setVal<T>(idx, subidx, value);
+            prom->set_value(value);
+          }
+          std::unique_lock<std::mutex> lck(this->sdo_mutex);
+          this->running = false;
+          this->sdo_cond.notify_one();
+        },
+        this->sdo_timeout);
+    }
+    catch (const std::exception &)
+    {
+      prom->set_exception(std::current_exception());
+      this->running = false;
+      this->sdo_cond.notify_one();
+    }
     return prom->get_future();
   }
 
