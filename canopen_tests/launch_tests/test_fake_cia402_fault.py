@@ -174,3 +174,10 @@ class TestFaultInjection(unittest.TestCase):
         self.sdo_write(CONTROLWORD, 0, 0x00)
         self.sdo_write(CONTROLWORD, 0, 0x80)
         self.wait_state(SWITCH_ON_DISABLED)
+
+
+@launch_testing.post_shutdown_test()
+class TestShutdown(unittest.TestCase):
+    def test_slave_exits_cleanly(self, proc_info):
+        # The slave used to abort (SIGABRT) when its CANopen loop ended with errno set.
+        launch_testing.asserts.assertExitCodes(proc_info, process="cia402_slave_node")

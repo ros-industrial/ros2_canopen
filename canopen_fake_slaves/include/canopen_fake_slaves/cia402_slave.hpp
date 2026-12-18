@@ -24,7 +24,6 @@
 #include <lely/io2/sys/timer.hpp>
 
 #include <atomic>
-#include <cerrno>
 #include <cmath>
 #include <mutex>
 #include <thread>
@@ -1065,11 +1064,8 @@ public:
           slave_->GetExecutor().post(
             [slave = slave_, applied]()
             {
-              // Logging can leave errno set (ENOTTY), which Lely's Loop::run() then throws.
-              const int errsv = errno;
               slave->inject_fault();
               applied->store(true);
-              errno = errsv;
             });
         }
         // Report success only once the fault is applied; a stopped loop never runs the task.
@@ -1080,7 +1076,10 @@ public:
         response->success = applied->load();
       });
 
-    loop.run();
+    // Loop::run() reports any errno a task left behind (e.g. ENOTTY from logging) as an error.
+    std::error_code ec;
+    loop.run(ec);
+    if (ec) RCLCPP_DEBUG(this->get_logger(), "CANopen loop ended: %s", ec.message().c_str());
     {
       // The slave and its loop end with this function; later service calls must not reach them.
       std::scoped_lock<std::mutex> lock(slave_mutex_);

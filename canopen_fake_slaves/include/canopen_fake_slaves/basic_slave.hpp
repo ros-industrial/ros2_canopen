@@ -267,7 +267,10 @@ protected:
 
     // timer.submit_wait()
     RCLCPP_INFO(this->get_logger(), "Created slave for node_id %i.", node_id_);
-    loop.run();
+    // Loop::run() reports any errno a task left behind (e.g. ENOTTY from logging) as an error.
+    std::error_code ec;
+    loop.run(ec);
+    if (ec) RCLCPP_DEBUG(this->get_logger(), "CANopen loop ended: %s", ec.message().c_str());
     ctx.shutdown();
     RCLCPP_INFO(this->get_logger(), "Stopped CANopen Event Loop.");
     rclcpp::shutdown();
