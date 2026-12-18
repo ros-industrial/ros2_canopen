@@ -177,6 +177,30 @@ TEST(NodeCanopenBaseDriver, test_good_sequence_advanced)
   delete node;
 }
 
+// getMessage() must not read the message while another thread replaces it.
+TEST(DiagnosticsCollector, GetMessageWhileUpdating)
+{
+  ros2_canopen::DiagnosticsCollector collector;
+  const std::string short_msg(5, 's');
+  const std::string long_msg(40, 'l');
+  std::thread writer(
+    [&]
+    {
+      for (int i = 0; i < 100000; i++)
+      {
+        collector.updateAll(0, i % 2 ? long_msg : short_msg, "k", "v");
+      }
+    });
+  int torn = 0;
+  for (int i = 0; i < 100000; i++)
+  {
+    const std::string msg = collector.getMessage();
+    torn += !(msg.empty() || msg == short_msg || msg == long_msg);
+  }
+  writer.join();
+  EXPECT_EQ(torn, 0);
+}
+
 TEST(NodeCanopenBasicLifecycleMaster, test_good_sequence_advanced)
 {
   rclcpp::init(0, nullptr);

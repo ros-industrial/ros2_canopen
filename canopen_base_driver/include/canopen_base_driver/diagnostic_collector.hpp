@@ -50,7 +50,11 @@ public:
    * Returns the current message of the diagnostic
    * @return std::string
    */
-  std::string getMessage() const { return message_; }
+  std::string getMessage() const
+  {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return message_;
+  }
 
   /**
    * @brief Get the Value object
