@@ -23,10 +23,7 @@ namespace ros2_canopen /* constant-expression */
 std::future<bool> LelyMasterBridge::async_write_sdo(uint8_t id, COData data, uint8_t datatype)
 {
   std::unique_lock<std::mutex> lck(sdo_mutex);
-  if (running)
-  {
-    sdo_cond.wait(lck);
-  }
+  sdo_cond.wait(lck, [this] { return !running; });
   running = true;
 
   sdo_write_data_promise = std::make_shared<std::promise<bool>>();
@@ -62,6 +59,7 @@ std::future<bool> LelyMasterBridge::async_write_sdo(uint8_t id, COData data, uin
   {
     this->sdo_write_data_promise->set_exception(std::current_exception());
     this->running = false;
+    this->sdo_cond.notify_one();
   }
 
   return sdo_write_data_promise->get_future();
@@ -70,10 +68,7 @@ std::future<bool> LelyMasterBridge::async_write_sdo(uint8_t id, COData data, uin
 std::future<COData> LelyMasterBridge::async_read_sdo(uint8_t id, COData data, uint8_t datatype)
 {
   std::unique_lock<std::mutex> lck(sdo_mutex);
-  if (running)
-  {
-    sdo_cond.wait(lck);
-  }
+  sdo_cond.wait(lck, [this] { return !running; });
   running = true;
 
   sdo_read_data_promise = std::make_shared<std::promise<COData>>();
@@ -109,6 +104,7 @@ std::future<COData> LelyMasterBridge::async_read_sdo(uint8_t id, COData data, ui
   {
     this->sdo_read_data_promise->set_exception(std::current_exception());
     this->running = false;
+    this->sdo_cond.notify_one();
   }
   return sdo_read_data_promise->get_future();
 }
