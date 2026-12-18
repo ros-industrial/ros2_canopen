@@ -14,8 +14,6 @@
 
 import yaml
 import argparse
-from dataclasses import dataclass
-from dcfgen.cli import Master, Slave
 
 
 def main():
@@ -53,10 +51,9 @@ def main():
     if "defaults" in cfg:
         defaults = cfg["defaults"]
 
-    # add defaults to each node
+    # a node's own entries override the defaults; an empty node gets only the defaults
     for node_name in nodes:
-        for entry_name in defaults:
-            nodes[node_name][entry_name] = defaults[entry_name]
+        nodes[node_name] = {**defaults, **(nodes[node_name] or {})}
 
     modified_file = {}
     modified_file["options"] = options
