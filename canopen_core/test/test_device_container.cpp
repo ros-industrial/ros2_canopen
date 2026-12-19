@@ -15,6 +15,7 @@
 #include <chrono>
 #include "canopen_core/device_container.hpp"
 #include "canopen_core/device_container_error.hpp"
+#include "canopen_core/driver_error.hpp"
 #include "gmock/gmock.h"
 #include "gtest/gtest.h"
 using namespace std::chrono_literals;
@@ -80,6 +81,8 @@ public:
   FRIEND_TEST(DeviceContainerTest, test_load_manager_no_lifecycle);
   FRIEND_TEST(DeviceContainerTest, test_load_manager_lifecycle);
   FRIEND_TEST(DeviceContainerTest, test_configure_good);
+  FRIEND_TEST(DeviceContainerTest, test_init_driver_unknown_id);
+  FRIEND_TEST(DeviceContainerTest, test_init_driver_set_master_throws);
 
   MockDeviceContainer(
     std::weak_ptr<rclcpp::Executor> executor =
@@ -820,6 +823,24 @@ TEST_F(DeviceContainerTest, test_init)
   EXPECT_CALL(*device_container, load_drivers()).WillOnce(Return(true));
   EXPECT_CALL(*device_container, load_manager()).WillOnce(Return(true));
   EXPECT_NO_THROW(device_container->init());
+}
+
+TEST_F(DeviceContainerTest, test_init_driver_unknown_id)
+{
+  EXPECT_FALSE(device_container->init_driver(99));
+  device_container->can_master_ = std::make_shared<MockCanopenMaster>("master");
+  EXPECT_FALSE(device_container->init_driver(99));
+  EXPECT_EQ(device_container->registered_drivers_.count(99), 0U);
+}
+
+TEST_F(DeviceContainerTest, test_init_driver_set_master_throws)
+{
+  // A lifecycle driver that is not Configuring refuses set_master().
+  auto driver = std::make_shared<MockCanopenDriver>("driver");
+  device_container->can_master_ = std::make_shared<MockCanopenMaster>("master");
+  device_container->registered_drivers_[2] = driver;
+  EXPECT_CALL(*driver, set_master(_, _)).WillOnce(Throw(DriverException("wrong state")));
+  EXPECT_FALSE(device_container->init_driver(2));
 }
 
 TEST_F(DeviceContainerTest, test_init_with_fparam)

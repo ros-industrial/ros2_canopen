@@ -26,8 +26,21 @@ void DeviceContainer::set_executor(const std::weak_ptr<rclcpp::Executor> executo
 bool DeviceContainer::init_driver(uint16_t node_id)
 {
   RCLCPP_DEBUG(this->get_logger(), "init_driver");
-  registered_drivers_[node_id]->set_master(
-    this->can_master_->get_executor(), this->can_master_->get_master());
+  auto it = registered_drivers_.find(node_id);
+  if (it == registered_drivers_.end() || !can_master_)
+  {
+    RCLCPP_ERROR(this->get_logger(), "init_driver(%hu): no such driver or no master", node_id);
+    return false;
+  }
+  try
+  {
+    it->second->set_master(this->can_master_->get_executor(), this->can_master_->get_master());
+  }
+  catch (const std::exception & e)
+  {
+    RCLCPP_ERROR(this->get_logger(), "init_driver(%hu) failed: %s", node_id, e.what());
+    return false;
+  }
   return true;
 }
 
