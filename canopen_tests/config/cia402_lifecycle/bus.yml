@@ -13,7 +13,6 @@ cia402_device_1:
   driver: "ros2_canopen::LifecycleCia402Driver"
   package: "canopen_402_driver"
   period: 20
-  enable_lazy_load: false
   revision_number: 0
   sdo:
     - {index: 0x60C2, sub_index: 1, value: 50} # Set interpolation time for cyclic modes to 50 ms
