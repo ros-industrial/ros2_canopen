@@ -70,7 +70,10 @@ void Cia402System::initDeviceContainer()
     driver->register_nmt_state_cb(nmt_state_cb);
 
     auto rpdo_cb = [&](ros2_canopen::COData data, uint8_t id)
-    { canopen_data_[id].rpdo_data.set_data(data); };
+    {
+      canopen_data_[id].rpdo_data.set_data(data);
+      canopen_data_[id].rpdo_data.prepare_data();
+    };
     // register callback
     driver->register_rpdo_cb(rpdo_cb);
 

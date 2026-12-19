@@ -23,6 +23,7 @@ import launch
 import launch_testing
 import pytest
 from ament_index_python import get_package_share_directory
+from canopen_interfaces.msg import COData
 from canopen_utils.launch_test_node import LaunchTestCase
 from control_msgs.msg import DynamicJointState
 from launch import LaunchDescription
@@ -106,6 +107,16 @@ class TestCia402System(LaunchTestCase):
     def test_2_states_published(self):
         position = self.node.joint_position(JOINT, predicate=math.isfinite)
         self.assertIsNotNone(position, "no finite position state published")
+
+    def test_2_rpdo_published(self):
+        # rpdo/* keeps the last object received per cycle, any of the slave's TPDO objects
+        msg = self.node.wait_for_message(
+            f"{CONTROLLER}/rpdo",
+            COData,
+            lambda m: m.index in (0x6041, 0x6061, 0x6064, 0x606C),
+            timeout=2.0,
+        )
+        self.assertIsNotNone(msg, "no received PDO object published on rpdo")
 
     def test_3_init(self):
         self.trigger("init")
