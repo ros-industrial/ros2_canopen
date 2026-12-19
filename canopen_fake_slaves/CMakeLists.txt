@@ -107,6 +107,7 @@ ament_export_dependencies(
   lifecycle_msgs
   rclcpp
   rclcpp_lifecycle
+  std_srvs
 )
 
 ament_package()
