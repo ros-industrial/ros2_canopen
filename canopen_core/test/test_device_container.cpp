@@ -87,8 +87,9 @@ public:
   }
   MOCK_METHOD(
     bool, load_component,
-    (std::string & package_name, std::string & driver_name, uint16_t node_id,
-     std::string & node_name, std::vector<rclcpp::Parameter> & params),
+    (std::string package_name, std::string driver_name, uint16_t node_id, std::string node_name,
+     std::vector<rclcpp::Parameter> & params, (std::map<std::string, std::string> remappings),
+     std::string node_namespace),
     (override));
   MOCK_METHOD(void, configure, (), (override));
   MOCK_METHOD(bool, load_master, (), (override));
@@ -108,12 +109,7 @@ public:
   {
     ON_CALL(*this, load_component)
       .WillByDefault(
-        [this](
-          std::string & package_name, std::string & driver_name, uint16_t node_id,
-          std::string & node_name, std::vector<rclcpp::Parameter> & params) -> bool {
-          return DeviceContainer::load_component(
-            package_name, driver_name, node_id, node_name, params);
-        });
+        [this](auto &&... args) -> bool { return DeviceContainer::load_component(args...); });
     ON_CALL(*this, load_master)
       .WillByDefault([this]() -> bool { return DeviceContainer::load_master(); });
     ON_CALL(*this, load_drivers)
@@ -195,6 +191,8 @@ public:
 
     exec->add_node(device_container);
     spinThread = std::thread([this]() { exec->spin(); });
+    // A cancel() that comes before spin() has started is lost and TearDown's join() hangs.
+    while (!exec->is_spinning()) std::this_thread::sleep_for(1ms);
   }
 
   void TearDown() override
@@ -257,18 +255,18 @@ TEST_F(DeviceContainerTest, test_load_component_master)
   auto node_instance = rclcpp_components::NodeInstanceWrapper(
     std::static_pointer_cast<void>(node),
     std::bind(&MockCanopenMaster::get_node_base_interface, node));
-  EXPECT_CALL(*device_container, load_component(_, _, _, _, _));
+  EXPECT_CALL(*device_container, load_component(_, _, _, _, _, _, _));
   EXPECT_CALL(*device_container, get_component_resources(_, _));
   EXPECT_CALL(*device_container, create_component_factory(_))
     .Times(1)
     .WillOnce(Return(node_factory));
   EXPECT_CALL(*node_factory, create_node_instance(_)).Times(1).WillOnce(Return(node_instance));
-  device_container->load_component(package, driver_name, node_id, node_name, params);
+  device_container->load_component(package, driver_name, node_id, node_name, params, {}, "");
 
   // Check that can_master_ is assigned.
   EXPECT_TRUE(((long)device_container->can_master_.get() == (long)node.get()));
   // Check that master is not stored in driver map.
-  EXPECT_FALSE((long)device_container->registered_drivers_[node_id].get() == (long)node.get());
+  EXPECT_EQ(device_container->registered_drivers_.count(node_id), 0U);
 }
 
 TEST_F(DeviceContainerTest, test_load_component_driver_non_lifecycle)
@@ -288,7 +286,7 @@ TEST_F(DeviceContainerTest, test_load_component_driver_non_lifecycle)
     std::bind(&MockCanopenDriver::get_node_base_interface, node));
 
   // Lifecycle component leads to throw
-  EXPECT_CALL(*device_container, load_component(_, _, _, _, _));
+  EXPECT_CALL(*device_container, load_component(_, _, _, _, _, _, _));
   EXPECT_CALL(*device_container, get_component_resources(_, _));
   EXPECT_CALL(*device_container, create_component_factory(_))
     .Times(1)
@@ -296,18 +294,18 @@ TEST_F(DeviceContainerTest, test_load_component_driver_non_lifecycle)
   EXPECT_CALL(*node_factory, create_node_instance(_)).Times(1).WillOnce(Return(node_instance));
   EXPECT_CALL(*node, is_lifecycle()).Times(1).WillOnce(Return(true));
   EXPECT_THROW(
-    device_container->load_component(package, driver_name, node_id, node_name, params),
+    device_container->load_component(package, driver_name, node_id, node_name, params, {}, ""),
     DeviceContainerException);
 
   // Non lifecycle component leads to normal behaviour
-  EXPECT_CALL(*device_container, load_component(_, _, _, _, _));
+  EXPECT_CALL(*device_container, load_component(_, _, _, _, _, _, _));
   EXPECT_CALL(*device_container, get_component_resources(_, _));
   EXPECT_CALL(*device_container, create_component_factory(_))
     .Times(1)
     .WillOnce(Return(node_factory));
   EXPECT_CALL(*node_factory, create_node_instance(_)).Times(1).WillOnce(Return(node_instance));
   EXPECT_CALL(*node, is_lifecycle()).Times(1).WillOnce(Return(false));
-  device_container->load_component(package, driver_name, node_id, node_name, params);
+  device_container->load_component(package, driver_name, node_id, node_name, params, {}, "");
 
   // Check that can_master_ is not assigned.
   EXPECT_FALSE(((long)device_container->can_master_.get() == (long)node.get()));
@@ -331,7 +329,7 @@ TEST_F(DeviceContainerTest, test_load_component_driver_lifecycle)
     std::bind(&MockCanopenDriver::get_node_base_interface, node));
 
   // Non lifecycle component leads to throw
-  EXPECT_CALL(*device_container, load_component(_, _, _, _, _));
+  EXPECT_CALL(*device_container, load_component(_, _, _, _, _, _, _));
   EXPECT_CALL(*device_container, get_component_resources(_, _));
   EXPECT_CALL(*device_container, create_component_factory(_))
     .Times(1)
@@ -339,19 +337,19 @@ TEST_F(DeviceContainerTest, test_load_component_driver_lifecycle)
   EXPECT_CALL(*node_factory, create_node_instance(_)).Times(1).WillOnce(Return(node_instance));
   EXPECT_CALL(*node, is_lifecycle()).Times(1).WillOnce(Return(false));
   EXPECT_THROW(
-    device_container->load_component(package, driver_name, node_id, node_name, params),
+    device_container->load_component(package, driver_name, node_id, node_name, params, {}, ""),
     DeviceContainerException);
 
   // Lifecycle component leads to normal behaviour
   node_id = 2;
-  EXPECT_CALL(*device_container, load_component(_, _, _, _, _));
+  EXPECT_CALL(*device_container, load_component(_, _, _, _, _, _, _));
   EXPECT_CALL(*device_container, get_component_resources(_, _));
   EXPECT_CALL(*device_container, create_component_factory(_))
     .Times(1)
     .WillOnce(Return(node_factory));
   EXPECT_CALL(*node_factory, create_node_instance(_)).Times(1).WillOnce(Return(node_instance));
   EXPECT_CALL(*node, is_lifecycle()).Times(1).WillOnce(Return(true));
-  device_container->load_component(package, driver_name, node_id, node_name, params);
+  device_container->load_component(package, driver_name, node_id, node_name, params, {}, "");
 
   // Check that can_master_ is not assigned.
   EXPECT_FALSE(((long)device_container->can_master_.get() == (long)node.get()));
@@ -378,26 +376,26 @@ TEST_F(DeviceContainerTest, test_get_registered_drivers)
   EXPECT_EQ(device_container->get_registered_drivers().size(), 0U);
 
   // Load component and expect that size of registered drivers changes to 1
-  EXPECT_CALL(*device_container, load_component(_, _, _, _, _));
+  EXPECT_CALL(*device_container, load_component(_, _, _, _, _, _, _));
   EXPECT_CALL(*device_container, get_component_resources(_, _));
   EXPECT_CALL(*device_container, create_component_factory(_))
     .Times(1)
     .WillOnce(Return(node_factory));
   EXPECT_CALL(*node_factory, create_node_instance(_)).Times(1).WillOnce(Return(node_instance));
   EXPECT_CALL(*node, is_lifecycle()).Times(1).WillOnce(Return(false));
-  device_container->load_component(package, driver_name, node_id, node_name, params);
+  device_container->load_component(package, driver_name, node_id, node_name, params, {}, "");
   EXPECT_EQ(device_container->get_registered_drivers().size(), 1U);
 
   // Load component and expect that size of registered drivers changes to 2
   node_id = 2;
-  EXPECT_CALL(*device_container, load_component(_, _, _, _, _));
+  EXPECT_CALL(*device_container, load_component(_, _, _, _, _, _, _));
   EXPECT_CALL(*device_container, get_component_resources(_, _));
   EXPECT_CALL(*device_container, create_component_factory(_))
     .Times(1)
     .WillOnce(Return(node_factory));
   EXPECT_CALL(*node_factory, create_node_instance(_)).Times(1).WillOnce(Return(node_instance));
   EXPECT_CALL(*node, is_lifecycle()).Times(1).WillOnce(Return(false));
-  device_container->load_component(package, driver_name, node_id, node_name, params);
+  device_container->load_component(package, driver_name, node_id, node_name, params, {}, "");
   EXPECT_EQ(device_container->get_registered_drivers().size(), 2U);
 }
 
@@ -418,26 +416,26 @@ TEST_F(DeviceContainerTest, test_count_drivers)
   EXPECT_EQ(device_container->count_drivers(), 0U);
 
   // Load component and expect that size of registered drivers changes to 1
-  EXPECT_CALL(*device_container, load_component(_, _, _, _, _));
+  EXPECT_CALL(*device_container, load_component(_, _, _, _, _, _, _));
   EXPECT_CALL(*device_container, get_component_resources(_, _));
   EXPECT_CALL(*device_container, create_component_factory(_))
     .Times(1)
     .WillOnce(Return(node_factory));
   EXPECT_CALL(*node_factory, create_node_instance(_)).Times(1).WillOnce(Return(node_instance));
   EXPECT_CALL(*node, is_lifecycle()).Times(1).WillOnce(Return(false));
-  device_container->load_component(package, driver_name, node_id, node_name, params);
+  device_container->load_component(package, driver_name, node_id, node_name, params, {}, "");
   EXPECT_EQ(device_container->count_drivers(), 1U);
 
   // Load component and expect that size of registered drivers changes to 2
   node_id = 2;
-  EXPECT_CALL(*device_container, load_component(_, _, _, _, _));
+  EXPECT_CALL(*device_container, load_component(_, _, _, _, _, _, _));
   EXPECT_CALL(*device_container, get_component_resources(_, _));
   EXPECT_CALL(*device_container, create_component_factory(_))
     .Times(1)
     .WillOnce(Return(node_factory));
   EXPECT_CALL(*node_factory, create_node_instance(_)).Times(1).WillOnce(Return(node_instance));
   EXPECT_CALL(*node, is_lifecycle()).Times(1).WillOnce(Return(false));
-  device_container->load_component(package, driver_name, node_id, node_name, params);
+  device_container->load_component(package, driver_name, node_id, node_name, params, {}, "");
   EXPECT_EQ(device_container->count_drivers(), 2U);
 }
 
@@ -460,7 +458,7 @@ TEST_F(DeviceContainerTest, test_shutdown)
     std::bind(&MockCanopenDriver::get_node_base_interface, driver_node));
 
   // Load component and expect that size of registered drivers changes to 1
-  EXPECT_CALL(*device_container, load_component(_, _, _, _, _));
+  EXPECT_CALL(*device_container, load_component(_, _, _, _, _, _, _));
   EXPECT_CALL(*device_container, get_component_resources(_, _));
   EXPECT_CALL(*device_container, create_component_factory(_))
     .Times(1)
@@ -468,12 +466,12 @@ TEST_F(DeviceContainerTest, test_shutdown)
   EXPECT_CALL(*node_factory, create_node_instance(_))
     .Times(1)
     .WillOnce(Return(master_node_instance));
-  device_container->load_component(package, driver_name, node_id, node_name, params);
+  device_container->load_component(package, driver_name, node_id, node_name, params, {}, "");
 
   driver_name = "ros2_canopen::CanopenDriver";
   node_name = "driver2";
   node_id = 2;
-  EXPECT_CALL(*device_container, load_component(_, _, _, _, _));
+  EXPECT_CALL(*device_container, load_component(_, _, _, _, _, _, _));
   EXPECT_CALL(*device_container, get_component_resources(_, _));
   EXPECT_CALL(*device_container, create_component_factory(_))
     .Times(1)
@@ -482,10 +480,10 @@ TEST_F(DeviceContainerTest, test_shutdown)
     .Times(1)
     .WillOnce(Return(driver_node_instance));
   EXPECT_CALL(*driver_node, is_lifecycle()).Times(1).WillOnce(Return(false));
-  device_container->load_component(package, driver_name, node_id, node_name, params);
+  device_container->load_component(package, driver_name, node_id, node_name, params, {}, "");
 
   node_id = 3;
-  EXPECT_CALL(*device_container, load_component(_, _, _, _, _));
+  EXPECT_CALL(*device_container, load_component(_, _, _, _, _, _, _));
   EXPECT_CALL(*device_container, get_component_resources(_, _));
   EXPECT_CALL(*device_container, create_component_factory(_))
     .Times(1)
@@ -494,11 +492,20 @@ TEST_F(DeviceContainerTest, test_shutdown)
     .Times(1)
     .WillOnce(Return(driver_node_instance));
   EXPECT_CALL(*driver_node, is_lifecycle()).Times(1).WillOnce(Return(false));
-  device_container->load_component(package, driver_name, node_id, node_name, params);
+  device_container->load_component(package, driver_name, node_id, node_name, params, {}, "");
   EXPECT_EQ(device_container->get_registered_drivers().size(), 2U);
 
   EXPECT_CALL(*driver_node, shutdown()).Times(2);
   EXPECT_CALL(*master_node, shutdown()).Times(1);
+  device_container->shutdown();
+  // ~DeviceContainer() calls shutdown() once more.
+  Mock::VerifyAndClearExpectations(driver_node.get());
+  Mock::VerifyAndClearExpectations(master_node.get());
+}
+
+TEST_F(DeviceContainerTest, test_shutdown_without_master)
+{
+  // init() can fail before the master is loaded; shutdown() then runs with no master.
   device_container->shutdown();
 }
 
@@ -546,7 +553,7 @@ TEST_F(DeviceContainerTest, test_on_list_nodes)
 
   node_id = 1;
   device_container->can_master_id_ = node_id;
-  EXPECT_CALL(*device_container, load_component(_, _, _, _, _));
+  EXPECT_CALL(*device_container, load_component(_, _, _, _, _, _, _));
   EXPECT_CALL(*device_container, get_component_resources(_, _));
   EXPECT_CALL(*device_container, create_component_factory(_))
     .Times(1)
@@ -554,10 +561,10 @@ TEST_F(DeviceContainerTest, test_on_list_nodes)
   EXPECT_CALL(*node_factory, create_node_instance(_))
     .Times(1)
     .WillOnce(Return(master_node_instance));
-  device_container->load_component(package, master_name, node_id, master_node_name, params);
+  device_container->load_component(package, master_name, node_id, master_node_name, params, {}, "");
 
   node_id = 2;
-  EXPECT_CALL(*device_container, load_component(_, _, _, _, _));
+  EXPECT_CALL(*device_container, load_component(_, _, _, _, _, _, _));
   EXPECT_CALL(*device_container, get_component_resources(_, _));
   EXPECT_CALL(*device_container, create_component_factory(_))
     .Times(1)
@@ -566,7 +573,7 @@ TEST_F(DeviceContainerTest, test_on_list_nodes)
     .Times(1)
     .WillOnce(Return(driver_node_instance));
   EXPECT_CALL(*driver_node, is_lifecycle()).Times(1).WillOnce(Return(false));
-  device_container->load_component(package, driver_name, node_id, driver_node_name, params);
+  device_container->load_component(package, driver_name, node_id, driver_node_name, params, {}, "");
 
   const std::shared_ptr<rmw_request_id_t> request_header(nullptr);
   auto request = std::make_shared<composition_interfaces::srv::ListNodes::Request>();
@@ -604,11 +611,9 @@ TEST_F(DeviceContainerTest, test_load_master_good)
   auto can_master = std::make_shared<MockCanopenMaster>("master");
 
   EXPECT_CALL(*device_container, load_master());
-  EXPECT_CALL(*device_container, load_component(_, _, _, _, _))
+  EXPECT_CALL(*device_container, load_component(_, _, _, _, _, _, _))
     .WillOnce(
-      [this, can_master](
-        std::string & package_name, std::string & driver_name, uint16_t node_id,
-        std::string & node_name, std::vector<rclcpp::Parameter> & params) -> bool
+      [this, can_master](auto &&...) -> bool
       {
         device_container->can_master_ =
           std::static_pointer_cast<ros2_canopen::CanopenMasterInterface>(can_master);
@@ -628,7 +633,7 @@ TEST_F(DeviceContainerTest, test_load_master_load_component_fail)
   auto can_master = std::make_shared<MockCanopenMaster>("master");
 
   EXPECT_CALL(*device_container, load_master());
-  EXPECT_CALL(*device_container, load_component(_, _, _, _, _)).WillOnce(Return(false));
+  EXPECT_CALL(*device_container, load_component(_, _, _, _, _, _, _)).WillOnce(Return(false));
   EXPECT_FALSE(device_container->load_master());
 }
 
@@ -673,11 +678,9 @@ TEST_F(DeviceContainerTest, test_load_driver_good)
   auto driver = std::make_shared<MockCanopenDriver>("driver");
 
   EXPECT_CALL(*device_container, load_drivers());
-  EXPECT_CALL(*device_container, load_component(_, _, _, _, _))
+  EXPECT_CALL(*device_container, load_component(_, _, _, _, _, _, _))
     .WillOnce(
-      [this, driver](
-        std::string & package_name, std::string & driver_name, uint16_t node_id,
-        std::string & node_name, std::vector<rclcpp::Parameter> & params) -> bool
+      [this, driver](auto &&...) -> bool
       {
         device_container->registered_drivers_[2] =
           std::static_pointer_cast<ros2_canopen::CanopenDriverInterface>(driver);
@@ -696,7 +699,7 @@ TEST_F(DeviceContainerTest, test_load_driver_load_component_fail)
   auto driver = std::make_shared<MockCanopenDriver>("driver");
 
   EXPECT_CALL(*device_container, load_drivers());
-  EXPECT_CALL(*device_container, load_component(_, _, _, _, _)).WillOnce(Return(false));
+  EXPECT_CALL(*device_container, load_component(_, _, _, _, _, _, _)).WillOnce(Return(false));
   EXPECT_FALSE(device_container->load_drivers());
 }
 

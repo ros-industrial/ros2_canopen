@@ -26,8 +26,6 @@ target_link_libraries(test_node_canopen_master
     yaml-cpp
 )
 
-# Temporary fixing ci build stability
-if(DEVICE_CONTAINER_TESTING)
 ament_add_gmock(test_device_container
   test_device_container.cpp
 )
@@ -45,7 +43,6 @@ target_link_libraries(test_device_container
     rclcpp_components::component_manager
     rclcpp_lifecycle::rclcpp_lifecycle
 )
-endif()
 
 file(COPY bus_configs DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
 

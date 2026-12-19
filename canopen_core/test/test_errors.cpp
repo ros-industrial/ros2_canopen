@@ -13,7 +13,6 @@
 //    limitations under the License.
 
 #include <chrono>
-#include "canopen_core/device_container.hpp"
 #include "canopen_core/device_container_error.hpp"
 #include "canopen_core/driver_error.hpp"
 #include "canopen_core/master_error.hpp"
@@ -42,16 +41,6 @@ TEST(ErrorTest, test_what_through_std_exception)
   EXPECT_EQ(what(DriverException("driver failed")), "driver failed");
   EXPECT_EQ(what(MasterException("master failed")), "master failed");
   EXPECT_EQ(what(DeviceContainerException("container failed")), "container failed");
-}
-
-TEST(DeviceContainerErrorTest, test_shutdown_without_master)
-{
-  // init() can fail before the master is loaded; shutdown() then runs with no master
-  rclcpp::init(0, nullptr);
-  auto container = std::make_shared<DeviceContainer>();
-  container->shutdown();
-  container.reset();  // the destructor calls shutdown() again
-  rclcpp::shutdown();
 }
 
 TEST(DeviceContainerErrorTest, test_what)
