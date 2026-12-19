@@ -135,6 +135,14 @@ class TestFaultInjection(unittest.TestCase):
         request = COWrite.Request(index=index, subindex=subindex, data=value)
         self.assertTrue(self.call(DEVICE + "sdo_write", COWrite, request).success)
 
+    def assert_sdo_answers(self, times=20):
+        # One attempt each: the driver waits 20 ms for an SDO answer, and a drive answers while
+        # it homes or moves.
+        for i in range(times):
+            request = CORead.Request(index=0x6064, subindex=0)
+            res = self.call(DEVICE + "sdo_read", CORead, request, attempts=1)
+            self.assertTrue(res.success, f"SDO read {i} got no answer")
+
     def error_register(self):
         res = self.call(DEVICE + "sdo_read", CORead, CORead.Request(index=0x1001, subindex=0))
         self.assertTrue(res.success)
@@ -142,6 +150,7 @@ class TestFaultInjection(unittest.TestCase):
 
     def test_1_injected_fault_shows_in_the_statusword(self):
         self.assertTrue(self.trigger(DEVICE + "init"))
+        self.assert_sdo_answers()
         self.wait_state(OPERATION_ENABLED)
         self.assertTrue(self.trigger(SLAVE + "inject_fault"))
         self.wait_state(FAULT)
@@ -166,7 +175,26 @@ class TestFaultInjection(unittest.TestCase):
             time.sleep(0.05)
         self.assertNotEqual(self.position(), start, "slave did not move after recovery")
 
-    def test_4_held_fault_reset_does_not_clear_a_new_fault(self):
+    def test_4_answers_sdo_when_a_mode_switch_ends_a_move(self):
+        # still in profile position mode from test_3
+        start = self.position()
+        target = COTargetDouble.Request(target=start / 1000.0 + 5.0)
+        self.assertTrue(self.call(DEVICE + "target", COTargetDouble, target).success)
+        deadline = time.monotonic() + 5.0
+        while self.position() == start and time.monotonic() < deadline:
+            time.sleep(0.05)
+        self.assertNotEqual(self.position(), start, "slave did not start the move")
+        self.assertTrue(self.trigger(DEVICE + "cyclic_position_mode"))
+        # the slave must keep answering SDO while the old mode loop ends
+        self.assert_sdo_answers()
+        # the switch ended the move: csp holds the position it is given
+        held = self.position()
+        target = COTargetDouble.Request(target=held / 1000.0)
+        self.assertTrue(self.call(DEVICE + "target", COTargetDouble, target).success)
+        time.sleep(0.3)
+        self.assertLessEqual(abs(self.position() - held), 5, "the profile move went on")
+
+    def test_5_held_fault_reset_does_not_clear_a_new_fault(self):
         # The driver rewrites the controlword every cycle: invalidate the slave's RPDO 1
         # (bit 31 of its COB-ID) so that the controlwords written here stay.
         cob_id = self.call(DEVICE + "sdo_read", CORead, CORead.Request(index=0x1400, subindex=1))

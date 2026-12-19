@@ -116,12 +116,9 @@ class TestQuickStop(unittest.TestCase):
         return cls.read(STATUSWORD)
 
     def position(self):
-        for _ in range(5):  # an SDO read can time out now and then
-            value = self.read(ACTUAL_POSITION)
-            if value is not None:
-                return value
-            time.sleep(0.1)
-        raise AssertionError("actual position not readable")
+        value = self.read(ACTUAL_POSITION)
+        self.assertIsNotNone(value, "actual position not readable")
+        return value
 
     def wait_state(self, expected, timeout=5.0):
         mask, value = expected
