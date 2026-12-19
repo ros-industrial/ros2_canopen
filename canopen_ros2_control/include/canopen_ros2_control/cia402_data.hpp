@@ -203,6 +203,7 @@ struct Cia402Data
     switch (mode)
     {
       case MotorBase::No_Mode:
+      case MotorBase::Homing:  // no cyclic target while homing
         break;
       case MotorBase::Profiled_Position:
       case MotorBase::Cyclic_Synchronous_Position:
@@ -218,7 +219,8 @@ struct Cia402Data
         driver->set_target(target_torque, channel);
         break;
       default:
-        RCLCPP_INFO(rclcpp::get_logger("robot_system_interface"), "Mode not supported");
+        RCLCPP_WARN_ONCE(
+          rclcpp::get_logger("robot_system_interface"), "Mode %u has no target interface", mode);
     }
   }
 

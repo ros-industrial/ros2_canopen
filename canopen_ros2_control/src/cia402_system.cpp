@@ -341,6 +341,7 @@ hardware_interface::return_type Cia402System::write(
     switch (mode)
     {
       case MotorBase::No_Mode:
+      case MotorBase::Homing:  // no cyclic target while homing
         break;
       case MotorBase::Profiled_Position:
       case MotorBase::Cyclic_Synchronous_Position:
@@ -356,7 +357,7 @@ hardware_interface::return_type Cia402System::write(
         motion_controller_driver->set_target(motor_data_[it->first].target.torque_value, channel);
         break;
       default:
-        RCLCPP_INFO(kLogger, "Mode %u not supported", mode);
+        RCLCPP_WARN_ONCE(kLogger, "Mode %u has no target interface", mode);
     }
   }
 
