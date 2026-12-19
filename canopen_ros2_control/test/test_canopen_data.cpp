@@ -20,6 +20,8 @@
 #include <vector>
 
 #include "canopen_ros2_control/canopen_system.hpp"
+#include "canopen_ros2_control/cia402_data.hpp"
+#include "canopen_ros2_control/robot_system.hpp"
 
 using canopen_ros2_control::WORos2ControlCoData;
 
@@ -70,4 +72,45 @@ TEST(TestCanopenData, tpdo_data_rejects_values_outside_type)
   auto data = tpdo("int32_t", 1.0);
   data.index = nan;
   EXPECT_FALSE(data.prepare_data());
+}
+
+TEST(TestCia402Data, rejected_switch_does_not_block_the_next_one)
+{
+  canopen_ros2_control::Cia402Data data;
+  data.joint_name = "joint";
+  data.interfaces_to_start = {"joint/position", "joint/velocity"};
+  EXPECT_FALSE(data.perform_switch());
+  EXPECT_TRUE(data.interfaces_to_start.empty());
+}
+
+namespace
+{
+class TestableRobotSystem : public canopen_ros2_control::RobotSystem
+{
+public:
+  void add_joint(const std::string & name, std::vector<std::string> interfaces)
+  {
+    canopen_ros2_control::Cia402Data data;
+    data.joint_name = name;
+    data.interfaces = std::move(interfaces);
+    robot_motor_data_.push_back(data);
+  }
+  const std::vector<std::string> & queued(size_t joint) const
+  {
+    return robot_motor_data_[joint].interfaces_to_start;
+  }
+};
+}  // namespace
+
+// joint a is rejected first, so joint b is never switched and its request must not stay queued
+TEST(TestCia402Data, rejected_switch_drops_requests_of_later_joints)
+{
+  TestableRobotSystem system;
+  system.add_joint("a", {"a/position", "a/velocity"});
+  system.add_joint("b", {"b/position"});
+  EXPECT_EQ(
+    system.perform_command_mode_switch({"a/position", "a/velocity", "b/position"}, {}),
+    hardware_interface::return_type::ERROR);
+  EXPECT_TRUE(system.queued(0).empty());
+  EXPECT_TRUE(system.queued(1).empty());
 }

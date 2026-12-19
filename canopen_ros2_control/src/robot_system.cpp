@@ -270,6 +270,7 @@ hardware_interface::return_type RobotSystem::perform_command_mode_switch(
   {
     if (!data.perform_switch())
     {
+      for (auto & other : robot_motor_data_) other.interfaces_to_start.clear();
       return hardware_interface::return_type::ERROR;
     }
   }

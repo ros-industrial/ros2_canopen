@@ -193,6 +193,7 @@ struct Cia402Data
       RCLCPP_ERROR(
         rclcpp::get_logger(joint_name),
         "Trying to start multiple command interfaces at once for joint '%s'", joint_name.c_str());
+      interfaces_to_start.clear();  // a rejected request must not block the next one
       return false;
     }
     if (interfaces_to_start.size() == 0)
