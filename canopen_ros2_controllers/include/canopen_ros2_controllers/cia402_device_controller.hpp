@@ -100,6 +100,14 @@ protected:
           std_srvs::srv::Trigger::Response::SharedPtr response)
         {
           response->success = false;
+          // command interfaces are loaned only while the controller is active
+          // not locked against release_interfaces() in the RT thread: a deactivation between
+          // check and access is still possible; a mutex with on_deactivate() would close it
+          if (command_interfaces_.size() <= static_cast<size_t>(fbk))
+          {
+            response->message = "controller is not active";
+            return;
+          }
           const bool sent = command_interfaces_[cmd].set_value(kCommandValue);
           if (!sent)
           {
@@ -107,7 +115,7 @@ protected:
               this->get_node()->get_logger(), "Failed to send command interface: %d request", cmd);
           }
 
-          while (rclcpp::ok())
+          while (rclcpp::ok() && command_interfaces_.size() > static_cast<size_t>(fbk))
           {
             const auto fbk_value = command_interfaces_[fbk].get_optional<double>();
             if (fbk_value && !std::isnan(*fbk_value))
@@ -118,6 +126,11 @@ protected:
             std::this_thread::sleep_for(std::chrono::milliseconds(kLoopPeriodMS));
           }
 
+          if (command_interfaces_.size() <= static_cast<size_t>(fbk))
+          {
+            response->message = "controller is not active";
+            return;
+          }
           // reset to nan
           if (!command_interfaces_[fbk].set_value(std::numeric_limits<double>::quiet_NaN()))
           {

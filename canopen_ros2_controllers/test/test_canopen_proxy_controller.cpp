@@ -14,6 +14,9 @@
 
 #include "test_canopen_proxy_controller.hpp"
 
+#include "canopen_ros2_controllers/cia402_device_controller.hpp"
+#include "std_srvs/srv/trigger.hpp"
+
 #include <limits>
 #include <memory>
 #include <optional>
@@ -178,4 +181,55 @@ TEST_F(CanopenProxyControllerTest, test_update_logic_fast)
   ASSERT_EQ(
     controller_->update(rclcpp::Time(0), rclcpp::Duration::from_seconds(0.01)),
     controller_interface::return_type::OK);
+}
+
+TEST_F(CanopenProxyControllerTest, nmt_service_answers_when_interfaces_are_released)
+{
+  SetUpController();
+  rclcpp::executors::MultiThreadedExecutor executor;
+  executor.add_node(controller_->get_node()->get_node_base_interface());
+  executor.add_node(service_caller_node_->get_node_base_interface());
+
+  // the base on_configure: the testable one puts the subscription into a wait set, which the
+  // executor would then refuse
+  ASSERT_EQ(
+    controller_->CanopenProxyController::on_configure(rclcpp_lifecycle::State()), NODE_SUCCESS);
+  ASSERT_EQ(controller_->on_activate(rclcpp_lifecycle::State()), NODE_SUCCESS);
+  controller_->release_interfaces();
+
+  for (const auto * service : {"nmt_start_node", "nmt_reset_node"})
+  {
+    auto client = service_caller_node_->create_client<ControllerModeSrvType>(
+      std::string("/test_canopen_ros2_controllers/") + service);
+    ASSERT_TRUE(client->wait_for_service(std::chrono::seconds(1))) << service;
+    auto future = client->async_send_request(std::make_shared<ControllerModeSrvType::Request>());
+    ASSERT_EQ(
+      executor.spin_until_future_complete(future, std::chrono::seconds(1)),
+      rclcpp::FutureReturnCode::SUCCESS)
+      << service;
+    EXPECT_FALSE(future.get()->success) << service;
+  }
+}
+
+// The CiA 402 trigger services exist from on_init(), so they can be called on a loaded controller
+// that never got its command interfaces.
+TEST_F(CanopenProxyControllerTest, cia402_trigger_service_answers_while_inactive)
+{
+  canopen_ros2_controllers::Cia402DeviceController cia402_controller;
+  controller_interface::ControllerInterfaceParams params;
+  params.controller_name = "test_cia402_device_controller";
+  ASSERT_EQ(cia402_controller.init(params), controller_interface::return_type::OK);
+
+  rclcpp::executors::MultiThreadedExecutor executor;
+  executor.add_node(cia402_controller.get_node()->get_node_base_interface());
+  executor.add_node(service_caller_node_->get_node_base_interface());
+
+  auto client = service_caller_node_->create_client<std_srvs::srv::Trigger>(
+    "/test_cia402_device_controller/init");
+  ASSERT_TRUE(client->wait_for_service(std::chrono::seconds(1)));
+  auto future = client->async_send_request(std::make_shared<std_srvs::srv::Trigger::Request>());
+  ASSERT_EQ(
+    executor.spin_until_future_complete(future, std::chrono::seconds(1)),
+    rclcpp::FutureReturnCode::SUCCESS);
+  EXPECT_FALSE(future.get()->success);
 }

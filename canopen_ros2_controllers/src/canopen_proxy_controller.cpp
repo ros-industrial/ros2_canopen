@@ -160,13 +160,23 @@ controller_interface::CallbackReturn CanopenProxyController::on_configure(
                               std_srvs::srv::Trigger::Response::SharedPtr response)
   {
     response->success = false;
+    // command interfaces are loaned only while the controller is active
+    // not locked against release_interfaces() in the RT thread: a deactivation between
+    // check and access is still possible; a mutex with on_deactivate() would close it
+    const auto active = [this]
+    { return command_interfaces_.size() > static_cast<size_t>(CommandInterfaces::NMT_RESET_FBK); };
+    if (!active())
+    {
+      response->message = "controller is not active";
+      return;
+    }
     const auto logger = get_node()->get_logger();
     if (!command_interfaces_[CommandInterfaces::NMT_RESET].set_value(kCommandValue))
     {
       RCLCPP_WARN(logger, "Failed to set NMT reset command");
     }
 
-    while (rclcpp::ok())
+    while (rclcpp::ok() && active())
     {
       const auto reset_cmd_value =
         command_interfaces_[CommandInterfaces::NMT_RESET].get_optional<double>();
@@ -177,6 +187,11 @@ controller_interface::CallbackReturn CanopenProxyController::on_configure(
       std::this_thread::sleep_for(std::chrono::milliseconds(kLoopPeriodMS));
     }
 
+    if (!active())
+    {
+      response->message = "controller is not active";
+      return;
+    }
     // report success
     const auto reset_feedback =
       command_interfaces_[CommandInterfaces::NMT_RESET_FBK].get_optional<double>();
@@ -203,13 +218,23 @@ controller_interface::CallbackReturn CanopenProxyController::on_configure(
                               std_srvs::srv::Trigger::Response::SharedPtr response)
   {
     response->success = false;
+    // command interfaces are loaned only while the controller is active
+    // not locked against release_interfaces() in the RT thread: a deactivation between
+    // check and access is still possible; a mutex with on_deactivate() would close it
+    const auto active = [this]
+    { return command_interfaces_.size() > static_cast<size_t>(CommandInterfaces::NMT_START_FBK); };
+    if (!active())
+    {
+      response->message = "controller is not active";
+      return;
+    }
     const auto logger = get_node()->get_logger();
     if (!command_interfaces_[CommandInterfaces::NMT_START].set_value(kCommandValue))
     {
       RCLCPP_WARN(logger, "Failed to send command for NMT start service");
     }
 
-    while (rclcpp::ok())
+    while (rclcpp::ok() && active())
     {
       const auto reset_fbk =
         command_interfaces_[CommandInterfaces::NMT_START_FBK].get_optional<double>();
@@ -220,6 +245,11 @@ controller_interface::CallbackReturn CanopenProxyController::on_configure(
       std::this_thread::sleep_for(std::chrono::milliseconds(kLoopPeriodMS));
     }
 
+    if (!active())
+    {
+      response->message = "controller is not active";
+      return;
+    }
     // report success
     const auto start_feedback =
       command_interfaces_[CommandInterfaces::NMT_START_FBK].get_optional<double>();
