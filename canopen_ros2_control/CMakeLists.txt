@@ -65,12 +65,18 @@ install(
 )
 
 if(BUILD_TESTING)
-  #find_package(ament_cmake_gmock REQUIRED)
-  #find_package(ros2_control_test_assets REQUIRED)
+  find_package(ament_cmake_gmock REQUIRED)
+  find_package(ros2_control_test_assets REQUIRED)
 
-  #ament_add_gmock(test_canopen_system test/test_canopen_system.cpp)
-  #target_include_directories(test_canopen_system PRIVATE include)
-  #target_link_libraries(test_canopen_system ...
+  foreach(test test_canopen_system test_cia402_system test_robot_system)
+    ament_add_gmock(${test} test/${test}.cpp)
+    target_link_libraries(${test}
+      hardware_interface::hardware_interface
+      ros2_control_test_assets::ros2_control_test_assets)
+  endforeach()
+
+  ament_add_gmock(test_canopen_data test/test_canopen_data.cpp)
+  target_link_libraries(test_canopen_data canopen_ros2_control)
 endif()
 
 ament_export_include_directories(

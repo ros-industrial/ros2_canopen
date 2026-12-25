@@ -15,6 +15,8 @@
 #include "canopen_ros2_controllers/canopen_proxy_controller.hpp"
 
 #include <chrono>
+#include <cmath>
+#include <cstdint>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -160,13 +162,23 @@ controller_interface::CallbackReturn CanopenProxyController::on_configure(
                               std_srvs::srv::Trigger::Response::SharedPtr response)
   {
     response->success = false;
+    // command interfaces are loaned only while the controller is active
+    // not locked against release_interfaces() in the RT thread: a deactivation between
+    // check and access is still possible; a mutex with on_deactivate() would close it
+    const auto active = [this]
+    { return command_interfaces_.size() > static_cast<size_t>(CommandInterfaces::NMT_RESET_FBK); };
+    if (!active())
+    {
+      response->message = "controller is not active";
+      return;
+    }
     const auto logger = get_node()->get_logger();
     if (!command_interfaces_[CommandInterfaces::NMT_RESET].set_value(kCommandValue))
     {
       RCLCPP_WARN(logger, "Failed to set NMT reset command");
     }
 
-    while (rclcpp::ok())
+    while (rclcpp::ok() && active())
     {
       const auto reset_cmd_value =
         command_interfaces_[CommandInterfaces::NMT_RESET].get_optional<double>();
@@ -177,6 +189,11 @@ controller_interface::CallbackReturn CanopenProxyController::on_configure(
       std::this_thread::sleep_for(std::chrono::milliseconds(kLoopPeriodMS));
     }
 
+    if (!active())
+    {
+      response->message = "controller is not active";
+      return;
+    }
     // report success
     const auto reset_feedback =
       command_interfaces_[CommandInterfaces::NMT_RESET_FBK].get_optional<double>();
@@ -203,13 +220,23 @@ controller_interface::CallbackReturn CanopenProxyController::on_configure(
                               std_srvs::srv::Trigger::Response::SharedPtr response)
   {
     response->success = false;
+    // command interfaces are loaned only while the controller is active
+    // not locked against release_interfaces() in the RT thread: a deactivation between
+    // check and access is still possible; a mutex with on_deactivate() would close it
+    const auto active = [this]
+    { return command_interfaces_.size() > static_cast<size_t>(CommandInterfaces::NMT_START_FBK); };
+    if (!active())
+    {
+      response->message = "controller is not active";
+      return;
+    }
     const auto logger = get_node()->get_logger();
     if (!command_interfaces_[CommandInterfaces::NMT_START].set_value(kCommandValue))
     {
       RCLCPP_WARN(logger, "Failed to send command for NMT start service");
     }
 
-    while (rclcpp::ok())
+    while (rclcpp::ok() && active())
     {
       const auto reset_fbk =
         command_interfaces_[CommandInterfaces::NMT_START_FBK].get_optional<double>();
@@ -220,6 +247,11 @@ controller_interface::CallbackReturn CanopenProxyController::on_configure(
       std::this_thread::sleep_for(std::chrono::milliseconds(kLoopPeriodMS));
     }
 
+    if (!active())
+    {
+      response->message = "controller is not active";
+      return;
+    }
     // report success
     const auto start_feedback =
       command_interfaces_[CommandInterfaces::NMT_START_FBK].get_optional<double>();
@@ -393,12 +425,15 @@ controller_interface::return_type CanopenProxyController::update(
       state_interfaces_[StateInterfaces::RPDO_SUBINDEX].get_optional<double>();
     const auto rpdo_data = state_interfaces_[StateInterfaces::RPDO_DATA].get_optional<double>();
 
-    if (rpdo_index && rpdo_subindex && rpdo_data)
+    if (
+      rpdo_index && rpdo_subindex && rpdo_data &&
+      std::abs(*rpdo_data) <= std::numeric_limits<uint32_t>::max())  // also false for NaN
     {
       ControllerCommandMsg msg;
       msg.index = static_cast<uint16_t>(*rpdo_index);
       msg.subindex = static_cast<uint8_t>(*rpdo_subindex);
-      msg.data = static_cast<uint32_t>(*rpdo_data);
+      // rpdo/data is the value of the raw bits (int32_t by default): keep the low 32 bits
+      msg.data = static_cast<uint32_t>(static_cast<int64_t>(*rpdo_data));
 
       const bool published = rpdo_rt_publisher_->try_publish(msg);
       if (!published)
@@ -438,7 +473,8 @@ controller_interface::return_type CanopenProxyController::update(
       "subindex");
     warn_on_failure(
       command_interfaces_[CommandInterfaces::TPDO_DATA].set_value(
-        static_cast<double>((*current_cmd)->data)),
+        // CanopenSystem encodes tpdo/data as int32_t
+        static_cast<double>(static_cast<int32_t>((*current_cmd)->data))),
       "data");
     // tpdo data one shot mechanism
     warn_on_failure(
