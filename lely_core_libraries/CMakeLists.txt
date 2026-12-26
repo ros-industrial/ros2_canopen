@@ -25,10 +25,16 @@ ExternalProject_Add(upstr_lely_core_libraries    # Name for custom target
   #CONFIGURE step execute autoreconf and configure
   CONFIGURE_COMMAND autoreconf -i <SOURCE_DIR>
   COMMAND <SOURCE_DIR>/configure --prefix=<INSTALL_DIR> --disable-cython --disable-doc --disable-tests --disable-static --disable-diag
-  #BUILD STEP execute make
-  BUILD_COMMAND $(MAKE) -C ${CMAKE_CURRENT_BINARY_DIR}/build
+  #BUILD STEP default: $(MAKE) for Makefile generators, make otherwise (Ninja in pixi-build)
   #INSTALL STEP only re-runs when the build step did, avoiding needless relinks
-  INSTALL_COMMAND $(MAKE) -C ${CMAKE_CURRENT_BINARY_DIR}/build install
+  # Stage with DESTDIR and install from there with CMake, so the files are in install_manifest.txt (used by pixi-build)
+  INSTALL_COMMAND make install DESTDIR=${CMAKE_CURRENT_BINARY_DIR}/stage
+)
+
+install(
+  DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/stage${CMAKE_INSTALL_PREFIX}/
+  DESTINATION .
+  USE_SOURCE_PERMISSIONS
 )
 
 set(lely_core_cmake_DIR "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
