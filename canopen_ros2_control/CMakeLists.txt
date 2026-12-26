@@ -65,6 +65,10 @@ install(
 )
 
 if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_robot_system_channel test/test_robot_system_channel.cpp)
+  target_link_libraries(test_robot_system_channel canopen_ros2_control)
+
   #find_package(ament_cmake_gmock REQUIRED)
   #find_package(ros2_control_test_assets REQUIRED)
 
