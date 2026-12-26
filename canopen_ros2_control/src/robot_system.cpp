@@ -96,10 +96,11 @@ hardware_interface::CallbackReturn RobotSystem::on_init(
     if (driver_type == "ros2_canopen::Cia402Driver")
     {
       auto data = Cia402Data();
-      if (data.init_data(joint, config.dump_device(joint.parameters["device_name"])))
+      if (!data.init_data(joint, config.dump_device(joint.parameters["device_name"])))
       {
-        robot_motor_data_.push_back(data);
+        return CallbackReturn::ERROR;
       }
+      robot_motor_data_.push_back(data);
     }
     else
     {
