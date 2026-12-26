@@ -727,16 +727,11 @@ bool NodeCanopen402Driver<NODETYPE>::set_operation_mode(uint16_t mode, uint8_t c
       return false;
     }
 
-    if (!channels_[channel].motor) return false;
+    const auto & motor = channels_[channel].motor;
+    if (!motor) return false;
+    if (mode == MotorBase::No_Mode && motor->getMode() == mode) return false;
 
-    if (channels_[channel].motor->getMode() != mode)
-    {
-      return channels_[channel].motor->enterModeAndWait(mode);
-    }
-    else
-    {
-      return false;
-    }
+    return motor->enterModeAndWait(mode);
   }
   return false;
 }

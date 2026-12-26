@@ -271,6 +271,8 @@ public:
   }
 
 private:
+  friend class Motor402ModeTest;
+
   virtual bool isModeSupportedByDevice(uint16_t mode);
   void registerMode(uint16_t id, const ModeSharedPtr & m);
 
