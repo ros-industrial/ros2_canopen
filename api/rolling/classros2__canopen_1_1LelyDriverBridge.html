@@ -115,6 +115,9 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:ab10c2db8eb5fc5b5f3ba61095f889766"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:acb552f56e1f1999a97207ab11d829c60" id="r_acb552f56e1f1999a97207ab11d829c60"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classros2__canopen_1_1LelyDriverBridge.html#acb552f56e1f1999a97207ab11d829c60">has_object</a> (uint16_t idx, uint8_t subidx)</td></tr>
 <tr class="separator:acb552f56e1f1999a97207ab11d829c60"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ab4de777242357d941490ff5d2eac758f" id="r_ab4de777242357d941490ff5d2eac758f"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classros2__canopen_1_1LelyDriverBridge.html#ab4de777242357d941490ff5d2eac758f">is_tpdo_mapped</a> (uint16_t idx, uint8_t subidx) const</td></tr>
+<tr class="memdesc:ab4de777242357d941490ff5d2eac758f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Check whether an object is mapped into one of the device's TPDOs.  <br /></td></tr>
+<tr class="separator:ab4de777242357d941490ff5d2eac758f"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ae58ff17bd97fe42434624f116f5e2829" id="r_ae58ff17bd97fe42434624f116f5e2829"><td class="memItemLeft" align="right" valign="top">std::future&lt; bool &gt;&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classros2__canopen_1_1LelyDriverBridge.html#ae58ff17bd97fe42434624f116f5e2829">async_sdo_write</a> (<a class="el" href="structros2__canopen_1_1COData.html">COData</a> data)</td></tr>
 <tr class="memdesc:ae58ff17bd97fe42434624f116f5e2829"><td class="mdescLeft">&#160;</td><td class="mdescRight">Asynchronous SDO Write.  <br /></td></tr>
 <tr class="separator:ae58ff17bd97fe42434624f116f5e2829"><td class="memSeparator" colspan="2">&#160;</td></tr>
@@ -599,6 +602,45 @@ Protected Attributes</h2></td></tr>
   </tr>
 </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="ab4de777242357d941490ff5d2eac758f" name="ab4de777242357d941490ff5d2eac758f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab4de777242357d941490ff5d2eac758f">&#9670;&#160;</a></span>is_tpdo_mapped()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool ros2_canopen::LelyDriverBridge::is_tpdo_mapped </td>
+          <td>(</td>
+          <td class="paramtype">uint16_t&#160;</td>
+          <td class="paramname"><em>idx</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint8_t&#160;</td>
+          <td class="paramname"><em>subidx</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Check whether an object is mapped into one of the device's TPDOs. </p>
+<p>Values of TPDO-mapped objects are updated cyclically, so <a class="el" href="classros2__canopen_1_1LelyDriverBridge.html#ab5586d9ceba859d1f2ea5cf3d666716e">universal_get_value</a> reads them from the local dictionary instead of doing a blocking SDO upload. </p>
 
 </div>
 </div>
