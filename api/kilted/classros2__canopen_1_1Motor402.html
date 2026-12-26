@@ -168,6 +168,9 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:a4fbf927190762db50e883909d64a1fb5"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:ae134748030056e86ca50716533b5a168" id="r_ae134748030056e86ca50716533b5a168"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">void</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classros2__canopen_1_1Motor402.html#ae134748030056e86ca50716533b5a168">set_diagnostic_status_msgs</a> (std::shared_ptr&lt; <a class="el" href="classros2__canopen_1_1DiagnosticsCollector.html">DiagnosticsCollector</a> &gt; <a class="el" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">status</a>, <a class="el" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">bool</a> <a class="el" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">enable</a>)</td></tr>
 <tr class="separator:ae134748030056e86ca50716533b5a168"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:ab1db807aa76ff40c6477a2b3f0d2273c" id="r_ab1db807aa76ff40c6477a2b3f0d2273c"><td class="memItemLeft" align="right" valign="top"><a class="el" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">void</a>&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classros2__canopen_1_1Motor402.html#ab1db807aa76ff40c6477a2b3f0d2273c">set_release_halt_without_target</a> (<a class="el" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">bool</a> <a class="el" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">release_halt</a>)</td></tr>
+<tr class="memdesc:ab1db807aa76ff40c6477a2b3f0d2273c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Release CW_Halt in Operation Enabled even if the active mode has no target.  <br /></td></tr>
+<tr class="separator:ab1db807aa76ff40c6477a2b3f0d2273c"><td class="memSeparator" colspan="2">&#160;</td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 class="groupheader"><a id="inherited" name="inherited"></a>
 Additional Inherited Members</h2></td></tr>
@@ -850,6 +853,41 @@ false </dd></dl>
   </tr>
 </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="ab1db807aa76ff40c6477a2b3f0d2273c" name="ab1db807aa76ff40c6477a2b3f0d2273c"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ab1db807aa76ff40c6477a2b3f0d2273c">&#9670;&#160;</a></span>set_release_halt_without_target()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">void</a> ros2_canopen::Motor402::set_release_halt_without_target </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">bool</a>&#160;</td>
+          <td class="paramname"><em>release_halt</em></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Release CW_Halt in Operation Enabled even if the active mode has no target. </p>
+<p>By default the halt bit stays set until the selected mode has received a target. Some drives refuse to change their mode of operation while the halt bit is set, which makes the mode switch time out before a target can ever be sent. Enabling this works around such drives. Note that the drive will then act on the target value that is currently stored in its object dictionary.</p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">release_halt</td><td>true to release the halt bit without a target </td></tr>
+  </table>
+  </dd>
+</dl>
 
 </div>
 </div>
