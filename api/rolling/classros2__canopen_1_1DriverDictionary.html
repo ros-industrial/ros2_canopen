@@ -115,6 +115,9 @@ Public Member Functions</h2></td></tr>
 <tr class="separator:aca9168ebe377b6e8568d94b136e6301b"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a9d3ed44c9778165aa0bace9dda340834" id="r_a9d3ed44c9778165aa0bace9dda340834"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classros2__canopen_1_1DriverDictionary.html#a9d3ed44c9778165aa0bace9dda340834">fetchTPDO</a> (std::shared_ptr&lt; <a class="el" href="namespaceros2__canopen.html#a66ddb67438d2939745c2ca876e3d0837">PDOMap</a> &gt; map)</td></tr>
 <tr class="separator:a9d3ed44c9778165aa0bace9dda340834"><td class="memSeparator" colspan="2">&#160;</td></tr>
+<tr class="memitem:a74e354455086a97b80df0c7938ab6906" id="r_a74e354455086a97b80df0c7938ab6906"><td class="memItemLeft" align="right" valign="top">void&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classros2__canopen_1_1DriverDictionary.html#a74e354455086a97b80df0c7938ab6906">fetchPDO</a> (std::shared_ptr&lt; <a class="el" href="namespaceros2__canopen.html#a66ddb67438d2939745c2ca876e3d0837">PDOMap</a> &gt; map, uint16_t comm_base, uint16_t mapping_base, bool is_rpdo)</td></tr>
+<tr class="memdesc:a74e354455086a97b80df0c7938ab6906"><td class="mdescLeft">&#160;</td><td class="mdescRight">Add the objects mapped into the valid PDOs to the map.  <br /></td></tr>
+<tr class="separator:a74e354455086a97b80df0c7938ab6906"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:af1bfcfdd92075336c7efcac76f13690b" id="r_af1bfcfdd92075336c7efcac76f13690b"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classros2__canopen_1_1DriverDictionary.html#af1bfcfdd92075336c7efcac76f13690b">checkObjRPDO</a> (uint16_t idx, uint8_t subidx)</td></tr>
 <tr class="separator:af1bfcfdd92075336c7efcac76f13690b"><td class="memSeparator" colspan="2">&#160;</td></tr>
 <tr class="memitem:a32dfa3634c7af52a734b7408425f59ec" id="r_a32dfa3634c7af52a734b7408425f59ec"><td class="memItemLeft" align="right" valign="top">bool&#160;</td><td class="memItemRight" valign="bottom"><a class="el" href="classros2__canopen_1_1DriverDictionary.html#a32dfa3634c7af52a734b7408425f59ec">checkObjTPDO</a> (uint16_t idx, uint8_t subidx)</td></tr>
@@ -249,6 +252,57 @@ Public Member Functions</h2></td></tr>
   </tr>
 </table>
 </div><div class="memdoc">
+
+</div>
+</div>
+<a id="a74e354455086a97b80df0c7938ab6906" name="a74e354455086a97b80df0c7938ab6906"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a74e354455086a97b80df0c7938ab6906">&#9670;&#160;</a></span>fetchPDO()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void ros2_canopen::DriverDictionary::fetchPDO </td>
+          <td>(</td>
+          <td class="paramtype">std::shared_ptr&lt; <a class="el" href="namespaceros2__canopen.html#a66ddb67438d2939745c2ca876e3d0837">PDOMap</a> &gt;&#160;</td>
+          <td class="paramname"><em>map</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint16_t&#160;</td>
+          <td class="paramname"><em>comm_base</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">uint16_t&#160;</td>
+          <td class="paramname"><em>mapping_base</em>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">bool&#160;</td>
+          <td class="paramname"><em>is_rpdo</em>&#160;</td>
+        </tr>
+        <tr>
+          <td></td>
+          <td>)</td>
+          <td></td><td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Add the objects mapped into the valid PDOs to the map. </p>
+<p>Only the number of entries given by sub-index 0 of the mapping parameter is used, and PDOs whose COB-ID has the "not valid" bit (31) set are skipped. Otherwise entries left over from the EDS defaults would be reported as mapped. </p>
 
 </div>
 </div>
