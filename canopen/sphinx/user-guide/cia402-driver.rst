@@ -126,7 +126,7 @@ Additional parameters that can be used in bus.yml for this driver.
     - The state to switch the operation mode in.
   * - release_halt_without_target
     - bool
-    - Release the halt bit (controlword bit 8) in Operation Enabled even when no target has been set for the active mode. Workaround for drives that refuse to change the mode of operation while halt is set. Caution: the drive will act on the target value currently stored in its object dictionary. Default: false.
+    - Release the halt bit (controlword bit 8) in Operation Enabled even when no target has been set for the active mode. Workaround for drives that refuse to change the mode of operation while halt is set. Applies to all channels. Only has an effect with ``switching_state: 5`` (Operation Enabled, the default), since halt stays set in the other states. **Caution: enabling this can move the motor.** The drive acts on the target value currently stored in its object dictionary, which may be an old one, for example after switching back to a velocity or torque mode or after ``recover``. Default: false.
   * - scale_pos_to_dev
     - double
     - Scaling factor to convert from SI units to device units for position.
