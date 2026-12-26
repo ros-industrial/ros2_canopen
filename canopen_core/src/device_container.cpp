@@ -367,11 +367,11 @@ bool DeviceContainer::load_manager()
     // Instantiate Manager
     this->lifecycle_manager_ = std::make_unique<ros2_canopen::LifecycleManager>(node_options);
 
-    // Add to executor
-    add_node_to_executor(this->lifecycle_manager_->get_node_base_interface());
-
     // Initialise based on configuration file.
     this->lifecycle_manager_->init(this->config_);
+
+    // Add to executor
+    add_node_to_executor(this->lifecycle_manager_->get_node_base_interface());
   }
   return true;
 }
