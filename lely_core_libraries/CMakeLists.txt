@@ -48,6 +48,11 @@ install(
     DESTINATION ${CMAKE_INSTALL_PREFIX}/bin/
     USE_SOURCE_PERMISSIONS)
 
+if(BUILD_TESTING)
+  find_package(ament_cmake_pytest REQUIRED)
+  ament_add_pytest_test(test_cogen test/test_cogen.py)
+endif()
+
 ament_export_include_directories(include)
 ament_export_libraries(lely-can lely-co lely-coapp lely-ev lely-io2 lely-libc lely-tap lely-util)
 ament_package(
