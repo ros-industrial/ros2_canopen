@@ -50,8 +50,8 @@ double MotionGenerator::update(double posRef)
     oldTime = lastTime;
 
     // Calculate braking time and distance (in case is needed)
-    tBrk = abs(oldVel) / maxAcc;
-    dBrk = tBrk * abs(oldVel) / 2;
+    tBrk = std::abs(oldVel) / maxAcc;
+    dBrk = tBrk * std::abs(oldVel) / 2;
 
     // Calculate Sign of motion
     signM = sign(posRef - (oldPos + sign(oldVel) * dBrk));
@@ -65,12 +65,12 @@ double MotionGenerator::update(double posRef)
     {
       tBrk = 0;
       dBrk = 0;
-      tAcc = (maxVel - abs(oldVel)) / maxAcc;
-      dAcc = tAcc * (maxVel + abs(oldVel)) / 2;
+      tAcc = (maxVel - std::abs(oldVel)) / maxAcc;
+      dAcc = tAcc * (maxVel + std::abs(oldVel)) / 2;
     }
 
     // Calculate total distance to go after braking
-    dTot = abs(posRef - oldPos + signM * dBrk);
+    dTot = std::abs(posRef - oldPos + signM * dBrk);
 
     tDec = maxVel / maxAcc;
     dDec = tDec * (maxVel) / 2;
@@ -93,10 +93,10 @@ double MotionGenerator::update(double posRef)
       {
         tBrk = 0;
         dBrk = 0;
-        dTot = abs(posRef - oldPos);  // recalculate total distance
+        dTot = std::abs(posRef - oldPos);  // recalculate total distance
         velSt = sqrt(0.5 * oldVel * oldVel + maxAcc * dTot);
-        tAcc = (velSt - abs(oldVel)) / maxAcc;
-        dAcc = tAcc * (velSt + abs(oldVel)) / 2;
+        tAcc = (velSt - std::abs(oldVel)) / maxAcc;
+        dAcc = tAcc * (velSt + std::abs(oldVel)) / 2;
       }
       tDec = velSt / maxAcc;
       dDec = tDec * (velSt) / 2;
