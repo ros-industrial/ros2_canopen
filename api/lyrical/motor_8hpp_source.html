@@ -276,62 +276,70 @@ $(document).ready(function() { init_codefold(0); });
 <div class="line"><a id="l00271" name="l00271"></a><span class="lineno">  271</span>  }</div>
 </div>
 <div class="line"><a id="l00272" name="l00272"></a><span class="lineno">  272</span> </div>
-<div class="line"><a id="l00273" name="l00273"></a><span class="lineno">  273</span><span class="keyword">private</span>:</div>
-<div class="line"><a id="l00274" name="l00274"></a><span class="lineno">  274</span>  <span class="keyword">virtual</span> <span class="keywordtype">bool</span> isModeSupportedByDevice(<a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">mode</a>);</div>
-<div class="line"><a id="l00275" name="l00275"></a><span class="lineno">  275</span>  <span class="keywordtype">void</span> <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">registerMode</a>(<a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> <span class="keywordtype">id</span>, <span class="keyword">const</span> <a class="code hl_typedef" href="namespaceros2__canopen.html#a59399b4ec8c768f84d55e8a52b23d36d">ModeSharedPtr</a> &amp; <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">m</a>);</div>
-<div class="line"><a id="l00276" name="l00276"></a><span class="lineno">  276</span> </div>
-<div class="line"><a id="l00277" name="l00277"></a><span class="lineno">  277</span>  <a class="code hl_typedef" href="namespaceros2__canopen.html#a59399b4ec8c768f84d55e8a52b23d36d">ModeSharedPtr</a> allocMode(<a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">mode</a>);</div>
-<div class="line"><a id="l00278" name="l00278"></a><span class="lineno">  278</span> </div>
-<div class="line"><a id="l00279" name="l00279"></a><span class="lineno">  279</span>  <span class="keywordtype">bool</span> switchMode(<a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">mode</a>);</div>
-<div class="line"><a id="l00280" name="l00280"></a><span class="lineno">  280</span>  <span class="keywordtype">bool</span> switchState(<span class="keyword">const</span> <a class="code hl_enumeration" href="classros2__canopen_1_1State402.html#ae346df75e3fb386719dc610f13fc0f47">State402::InternalState</a> &amp; <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">target</a>);</div>
-<div class="line"><a id="l00281" name="l00281"></a><span class="lineno">  281</span> </div>
-<div class="line"><a id="l00282" name="l00282"></a><span class="lineno">  282</span>  std::atomic&lt;uint16_t&gt; status_word_;</div>
-<div class="line"><a id="l00283" name="l00283"></a><span class="lineno">  283</span>  <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> control_word_;</div>
-<div class="line"><a id="l00284" name="l00284"></a><span class="lineno">  284</span>  std::mutex cw_mutex_;</div>
-<div class="line"><a id="l00285" name="l00285"></a><span class="lineno">  285</span>  std::atomic&lt;bool&gt; start_fault_reset_;</div>
-<div class="line"><a id="l00286" name="l00286"></a><span class="lineno">  286</span>  std::atomic&lt;State402::InternalState&gt; target_state_;</div>
-<div class="line"><a id="l00287" name="l00287"></a><span class="lineno">  287</span> </div>
-<div class="line"><a id="l00288" name="l00288"></a><span class="lineno">  288</span>  <a class="code hl_class" href="classros2__canopen_1_1State402.html">State402</a> state_handler_;</div>
-<div class="line"><a id="l00289" name="l00289"></a><span class="lineno">  289</span> </div>
-<div class="line"><a id="l00290" name="l00290"></a><span class="lineno">  290</span>  std::mutex map_mutex_;</div>
-<div class="line"><a id="l00291" name="l00291"></a><span class="lineno">  291</span>  std::unordered_map&lt;uint16_t, ModeSharedPtr&gt; modes_;</div>
-<div class="line"><a id="l00292" name="l00292"></a><span class="lineno">  292</span>  <span class="keyword">typedef</span> std::function&lt;<a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">void</a>()&gt; AllocFuncType;</div>
-<div class="line"><a id="l00293" name="l00293"></a><span class="lineno">  293</span>  std::unordered_map&lt;uint16_t, AllocFuncType&gt; mode_allocators_;</div>
-<div class="line"><a id="l00294" name="l00294"></a><span class="lineno">  294</span> </div>
-<div class="line"><a id="l00295" name="l00295"></a><span class="lineno">  295</span>  <a class="code hl_typedef" href="namespaceros2__canopen.html#a59399b4ec8c768f84d55e8a52b23d36d">ModeSharedPtr</a> selected_mode_;</div>
-<div class="line"><a id="l00296" name="l00296"></a><span class="lineno">  296</span>  <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> mode_id_;</div>
-<div class="line"><a id="l00297" name="l00297"></a><span class="lineno">  297</span>  std::condition_variable mode_cond_;</div>
-<div class="line"><a id="l00298" name="l00298"></a><span class="lineno">  298</span>  std::mutex mode_mutex_;</div>
-<div class="line"><a id="l00299" name="l00299"></a><span class="lineno">  299</span>  <span class="keyword">const</span> <a class="code hl_enumeration" href="classros2__canopen_1_1State402.html#ae346df75e3fb386719dc610f13fc0f47">State402::InternalState</a> switching_state_;</div>
-<div class="line"><a id="l00300" name="l00300"></a><span class="lineno">  300</span>  <span class="keyword">const</span> <span class="keywordtype">bool</span> monitor_mode_;</div>
-<div class="line"><a id="l00301" name="l00301"></a><span class="lineno">  301</span>  <span class="keyword">const</span> std::chrono::seconds state_switch_timeout_;</div>
-<div class="line"><a id="l00302" name="l00302"></a><span class="lineno">  302</span>  <span class="keyword">const</span> <span class="keywordtype">int</span> homing_timeout_seconds_;</div>
-<div class="line"><a id="l00303" name="l00303"></a><span class="lineno">  303</span> </div>
-<div class="line"><a id="l00304" name="l00304"></a><span class="lineno">  304</span>  std::shared_ptr&lt;LelyDriverBridge&gt; driver;</div>
-<div class="line"><a id="l00305" name="l00305"></a><span class="lineno">  305</span> </div>
-<div class="line"><a id="l00306" name="l00306"></a><span class="lineno">  306</span>  <span class="comment">// Channel support for multi-axis devices (CiA 402-2)</span></div>
-<div class="line"><a id="l00307" name="l00307"></a><span class="lineno">  307</span>  <span class="keyword">const</span> <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint8_t</a> channel_;</div>
-<div class="line"><a id="l00308" name="l00308"></a><span class="lineno">  308</span>  <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> channel_offset_;</div>
-<div class="line"><a id="l00309" name="l00309"></a><span class="lineno">  309</span> </div>
-<div class="line"><a id="l00310" name="l00310"></a><span class="lineno">  310</span>  <span class="comment">// Base object dictionary indices (will be offset by channel_offset_)</span></div>
-<div class="line"><a id="l00311" name="l00311"></a><span class="lineno">  311</span>  <span class="keyword">const</span> <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> status_word_entry_index = 0x6041;</div>
-<div class="line"><a id="l00312" name="l00312"></a><span class="lineno">  312</span>  <span class="keyword">const</span> <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> control_word_entry_index = 0x6040;</div>
-<div class="line"><a id="l00313" name="l00313"></a><span class="lineno">  313</span>  <span class="keyword">const</span> <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> op_mode_display_index = 0x6061;</div>
-<div class="line"><a id="l00314" name="l00314"></a><span class="lineno">  314</span>  <span class="keyword">const</span> <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> op_mode_index = 0x6060;</div>
-<div class="line"><a id="l00315" name="l00315"></a><span class="lineno">  315</span>  <span class="keyword">const</span> <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> supported_drive_modes_index = 0x6502;</div>
-<div class="line"><a id="l00316" name="l00316"></a><span class="lineno">  316</span> </div>
-<div class="line"><a id="l00317" name="l00317"></a><span class="lineno">  317</span>  <span class="comment">// Diagnostic components</span></div>
-<div class="line"><a id="l00318" name="l00318"></a><span class="lineno">  318</span>  std::atomic&lt;bool&gt; enable_diagnostics_;</div>
-<div class="line"><a id="l00319" name="l00319"></a><span class="lineno">  319</span>  std::shared_ptr&lt;DiagnosticsCollector&gt; diag_collector_;</div>
-<div class="line"><a id="l00320" name="l00320"></a><span class="lineno">  320</span> </div>
-<div class="line"><a id="l00321" name="l00321"></a><span class="lineno">  321</span>  <span class="comment">// -1 unknown, 0 missing, 1 present</span></div>
-<div class="line"><a id="l00322" name="l00322"></a><span class="lineno">  322</span>  <span class="keyword">mutable</span> std::atomic&lt;int&gt; effort_support_state_;</div>
-<div class="line"><a id="l00323" name="l00323"></a><span class="lineno">  323</span>};</div>
+<div class="foldopen" id="foldopen00284" data-start="{" data-end="}">
+<div class="line"><a id="l00284" name="l00284"></a><span class="lineno"><a class="line" href="classros2__canopen_1_1Motor402.html#ab1db807aa76ff40c6477a2b3f0d2273c">  284</a></span>  <span class="keywordtype">void</span> <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#ab1db807aa76ff40c6477a2b3f0d2273c">set_release_halt_without_target</a>(<span class="keywordtype">bool</span> <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">release_halt</a>)</div>
+<div class="line"><a id="l00285" name="l00285"></a><span class="lineno">  285</span>  {</div>
+<div class="line"><a id="l00286" name="l00286"></a><span class="lineno">  286</span>    release_halt_without_target_ = <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">release_halt</a>;</div>
+<div class="line"><a id="l00287" name="l00287"></a><span class="lineno">  287</span>  }</div>
 </div>
-<div class="line"><a id="l00324" name="l00324"></a><span class="lineno">  324</span> </div>
-<div class="line"><a id="l00325" name="l00325"></a><span class="lineno">  325</span>}  <span class="comment">// namespace ros2_canopen</span></div>
+<div class="line"><a id="l00288" name="l00288"></a><span class="lineno">  288</span> </div>
+<div class="line"><a id="l00289" name="l00289"></a><span class="lineno">  289</span><span class="keyword">private</span>:</div>
+<div class="line"><a id="l00290" name="l00290"></a><span class="lineno">  290</span>  <span class="keyword">virtual</span> <span class="keywordtype">bool</span> isModeSupportedByDevice(<a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">mode</a>);</div>
+<div class="line"><a id="l00291" name="l00291"></a><span class="lineno">  291</span>  <span class="keywordtype">void</span> <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">registerMode</a>(<a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> <span class="keywordtype">id</span>, <span class="keyword">const</span> <a class="code hl_typedef" href="namespaceros2__canopen.html#a59399b4ec8c768f84d55e8a52b23d36d">ModeSharedPtr</a> &amp; <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">m</a>);</div>
+<div class="line"><a id="l00292" name="l00292"></a><span class="lineno">  292</span> </div>
+<div class="line"><a id="l00293" name="l00293"></a><span class="lineno">  293</span>  <a class="code hl_typedef" href="namespaceros2__canopen.html#a59399b4ec8c768f84d55e8a52b23d36d">ModeSharedPtr</a> allocMode(<a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">mode</a>);</div>
+<div class="line"><a id="l00294" name="l00294"></a><span class="lineno">  294</span> </div>
+<div class="line"><a id="l00295" name="l00295"></a><span class="lineno">  295</span>  <span class="keywordtype">bool</span> switchMode(<a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">mode</a>);</div>
+<div class="line"><a id="l00296" name="l00296"></a><span class="lineno">  296</span>  <span class="keywordtype">bool</span> switchState(<span class="keyword">const</span> <a class="code hl_enumeration" href="classros2__canopen_1_1State402.html#ae346df75e3fb386719dc610f13fc0f47">State402::InternalState</a> &amp; <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">target</a>);</div>
+<div class="line"><a id="l00297" name="l00297"></a><span class="lineno">  297</span> </div>
+<div class="line"><a id="l00298" name="l00298"></a><span class="lineno">  298</span>  std::atomic&lt;uint16_t&gt; status_word_;</div>
+<div class="line"><a id="l00299" name="l00299"></a><span class="lineno">  299</span>  <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> control_word_;</div>
+<div class="line"><a id="l00300" name="l00300"></a><span class="lineno">  300</span>  std::mutex cw_mutex_;</div>
+<div class="line"><a id="l00301" name="l00301"></a><span class="lineno">  301</span>  std::atomic&lt;bool&gt; start_fault_reset_;</div>
+<div class="line"><a id="l00302" name="l00302"></a><span class="lineno">  302</span>  std::atomic&lt;State402::InternalState&gt; target_state_;</div>
+<div class="line"><a id="l00303" name="l00303"></a><span class="lineno">  303</span> </div>
+<div class="line"><a id="l00304" name="l00304"></a><span class="lineno">  304</span>  <a class="code hl_class" href="classros2__canopen_1_1State402.html">State402</a> state_handler_;</div>
+<div class="line"><a id="l00305" name="l00305"></a><span class="lineno">  305</span> </div>
+<div class="line"><a id="l00306" name="l00306"></a><span class="lineno">  306</span>  std::mutex map_mutex_;</div>
+<div class="line"><a id="l00307" name="l00307"></a><span class="lineno">  307</span>  std::unordered_map&lt;uint16_t, ModeSharedPtr&gt; modes_;</div>
+<div class="line"><a id="l00308" name="l00308"></a><span class="lineno">  308</span>  <span class="keyword">typedef</span> std::function&lt;<a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">void</a>()&gt; AllocFuncType;</div>
+<div class="line"><a id="l00309" name="l00309"></a><span class="lineno">  309</span>  std::unordered_map&lt;uint16_t, AllocFuncType&gt; mode_allocators_;</div>
+<div class="line"><a id="l00310" name="l00310"></a><span class="lineno">  310</span> </div>
+<div class="line"><a id="l00311" name="l00311"></a><span class="lineno">  311</span>  <a class="code hl_typedef" href="namespaceros2__canopen.html#a59399b4ec8c768f84d55e8a52b23d36d">ModeSharedPtr</a> selected_mode_;</div>
+<div class="line"><a id="l00312" name="l00312"></a><span class="lineno">  312</span>  <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> mode_id_;</div>
+<div class="line"><a id="l00313" name="l00313"></a><span class="lineno">  313</span>  std::condition_variable mode_cond_;</div>
+<div class="line"><a id="l00314" name="l00314"></a><span class="lineno">  314</span>  std::mutex mode_mutex_;</div>
+<div class="line"><a id="l00315" name="l00315"></a><span class="lineno">  315</span>  <span class="keyword">const</span> <a class="code hl_enumeration" href="classros2__canopen_1_1State402.html#ae346df75e3fb386719dc610f13fc0f47">State402::InternalState</a> switching_state_;</div>
+<div class="line"><a id="l00316" name="l00316"></a><span class="lineno">  316</span>  <span class="keyword">const</span> <span class="keywordtype">bool</span> monitor_mode_;</div>
+<div class="line"><a id="l00317" name="l00317"></a><span class="lineno">  317</span>  <span class="keyword">const</span> std::chrono::seconds state_switch_timeout_;</div>
+<div class="line"><a id="l00318" name="l00318"></a><span class="lineno">  318</span>  <span class="keyword">const</span> <span class="keywordtype">int</span> homing_timeout_seconds_;</div>
+<div class="line"><a id="l00319" name="l00319"></a><span class="lineno">  319</span>  <span class="keywordtype">bool</span> release_halt_without_target_ = <span class="keyword">false</span>;</div>
+<div class="line"><a id="l00320" name="l00320"></a><span class="lineno">  320</span> </div>
+<div class="line"><a id="l00321" name="l00321"></a><span class="lineno">  321</span>  std::shared_ptr&lt;LelyDriverBridge&gt; driver;</div>
+<div class="line"><a id="l00322" name="l00322"></a><span class="lineno">  322</span> </div>
+<div class="line"><a id="l00323" name="l00323"></a><span class="lineno">  323</span>  <span class="comment">// Channel support for multi-axis devices (CiA 402-2)</span></div>
+<div class="line"><a id="l00324" name="l00324"></a><span class="lineno">  324</span>  <span class="keyword">const</span> <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint8_t</a> channel_;</div>
+<div class="line"><a id="l00325" name="l00325"></a><span class="lineno">  325</span>  <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> channel_offset_;</div>
 <div class="line"><a id="l00326" name="l00326"></a><span class="lineno">  326</span> </div>
-<div class="line"><a id="l00327" name="l00327"></a><span class="lineno">  327</span><span class="preprocessor">#endif</span></div>
+<div class="line"><a id="l00327" name="l00327"></a><span class="lineno">  327</span>  <span class="comment">// Base object dictionary indices (will be offset by channel_offset_)</span></div>
+<div class="line"><a id="l00328" name="l00328"></a><span class="lineno">  328</span>  <span class="keyword">const</span> <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> status_word_entry_index = 0x6041;</div>
+<div class="line"><a id="l00329" name="l00329"></a><span class="lineno">  329</span>  <span class="keyword">const</span> <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> control_word_entry_index = 0x6040;</div>
+<div class="line"><a id="l00330" name="l00330"></a><span class="lineno">  330</span>  <span class="keyword">const</span> <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> op_mode_display_index = 0x6061;</div>
+<div class="line"><a id="l00331" name="l00331"></a><span class="lineno">  331</span>  <span class="keyword">const</span> <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> op_mode_index = 0x6060;</div>
+<div class="line"><a id="l00332" name="l00332"></a><span class="lineno">  332</span>  <span class="keyword">const</span> <a class="code hl_function" href="classros2__canopen_1_1Motor402.html#adfdc8215d316149e118a697a55938d65">uint16_t</a> supported_drive_modes_index = 0x6502;</div>
+<div class="line"><a id="l00333" name="l00333"></a><span class="lineno">  333</span> </div>
+<div class="line"><a id="l00334" name="l00334"></a><span class="lineno">  334</span>  <span class="comment">// Diagnostic components</span></div>
+<div class="line"><a id="l00335" name="l00335"></a><span class="lineno">  335</span>  std::atomic&lt;bool&gt; enable_diagnostics_;</div>
+<div class="line"><a id="l00336" name="l00336"></a><span class="lineno">  336</span>  std::shared_ptr&lt;DiagnosticsCollector&gt; diag_collector_;</div>
+<div class="line"><a id="l00337" name="l00337"></a><span class="lineno">  337</span> </div>
+<div class="line"><a id="l00338" name="l00338"></a><span class="lineno">  338</span>  <span class="comment">// -1 unknown, 0 missing, 1 present</span></div>
+<div class="line"><a id="l00339" name="l00339"></a><span class="lineno">  339</span>  <span class="keyword">mutable</span> std::atomic&lt;int&gt; effort_support_state_;</div>
+<div class="line"><a id="l00340" name="l00340"></a><span class="lineno">  340</span>};</div>
+</div>
+<div class="line"><a id="l00341" name="l00341"></a><span class="lineno">  341</span> </div>
+<div class="line"><a id="l00342" name="l00342"></a><span class="lineno">  342</span>}  <span class="comment">// namespace ros2_canopen</span></div>
+<div class="line"><a id="l00343" name="l00343"></a><span class="lineno">  343</span> </div>
+<div class="line"><a id="l00344" name="l00344"></a><span class="lineno">  344</span><span class="preprocessor">#endif</span></div>
 <div class="ttc" id="aclassros2__canopen_1_1Command402_html_a27d05b87648bdde45bb26ccffc1cd943a646da4948d5ebf8881889a775019f4ea"><div class="ttname"><a href="classros2__canopen_1_1Command402.html#a27d05b87648bdde45bb26ccffc1cd943a646da4948d5ebf8881889a775019f4ea">ros2_canopen::Command402::CW_Operation_mode_specific1</a></div><div class="ttdeci">@ CW_Operation_mode_specific1</div><div class="ttdef"><b>Definition</b> command.hpp:65</div></div>
 <div class="ttc" id="aclassros2__canopen_1_1Command402_html_a27d05b87648bdde45bb26ccffc1cd943a7ce895ecac9c6dc6244adc1c6dbc171d"><div class="ttname"><a href="classros2__canopen_1_1Command402.html#a27d05b87648bdde45bb26ccffc1cd943a7ce895ecac9c6dc6244adc1c6dbc171d">ros2_canopen::Command402::CW_Operation_mode_specific0</a></div><div class="ttdeci">@ CW_Operation_mode_specific0</div><div class="ttdef"><b>Definition</b> command.hpp:64</div></div>
 <div class="ttc" id="aclassros2__canopen_1_1Command402_html_a27d05b87648bdde45bb26ccffc1cd943a8b0b3fca77a978acb7fa38a960dcbb7f"><div class="ttname"><a href="classros2__canopen_1_1Command402.html#a27d05b87648bdde45bb26ccffc1cd943a8b0b3fca77a978acb7fa38a960dcbb7f">ros2_canopen::Command402::CW_Operation_mode_specific2</a></div><div class="ttdeci">@ CW_Operation_mode_specific2</div><div class="ttdef"><b>Definition</b> command.hpp:66</div></div>
@@ -353,6 +361,7 @@ $(document).ready(function() { init_codefold(0); });
 <div class="ttc" id="aclassros2__canopen_1_1Motor402_html_a9977c52060821e2e226644bab5d7bfe6"><div class="ttname"><a href="classros2__canopen_1_1Motor402.html#a9977c52060821e2e226644bab5d7bfe6">ros2_canopen::Motor402::enterModeAndWait</a></div><div class="ttdeci">virtual bool enterModeAndWait(uint16_t mode)</div><div class="ttdoc">Enter Operation Mode.</div></div>
 <div class="ttc" id="aclassros2__canopen_1_1Motor402_html_aacc986b47afcbcbc6a9be8408ba60118"><div class="ttname"><a href="classros2__canopen_1_1Motor402.html#aacc986b47afcbcbc6a9be8408ba60118">ros2_canopen::Motor402::handleRead</a></div><div class="ttdeci">void handleRead()</div><div class="ttdoc">Read objects of the drive.</div></div>
 <div class="ttc" id="aclassros2__canopen_1_1Motor402_html_aaec9bede81505764d7d62d9c7cb22d08"><div class="ttname"><a href="classros2__canopen_1_1Motor402.html#aaec9bede81505764d7d62d9c7cb22d08">ros2_canopen::Motor402::setTarget</a></div><div class="ttdeci">virtual bool setTarget(double val)</div><div class="ttdoc">Set target.</div></div>
+<div class="ttc" id="aclassros2__canopen_1_1Motor402_html_ab1db807aa76ff40c6477a2b3f0d2273c"><div class="ttname"><a href="classros2__canopen_1_1Motor402.html#ab1db807aa76ff40c6477a2b3f0d2273c">ros2_canopen::Motor402::set_release_halt_without_target</a></div><div class="ttdeci">void set_release_halt_without_target(bool release_halt)</div><div class="ttdoc">Release CW_Halt in Operation Enabled even if the active mode has no target.</div><div class="ttdef"><b>Definition</b> motor.hpp:284</div></div>
 <div class="ttc" id="aclassros2__canopen_1_1Motor402_html_abf06bdc03fae6de47dddec9bc9e02b4c"><div class="ttname"><a href="classros2__canopen_1_1Motor402.html#abf06bdc03fae6de47dddec9bc9e02b4c">ros2_canopen::Motor402::getMode</a></div><div class="ttdeci">virtual uint16_t getMode()</div><div class="ttdoc">Get current Mode.</div></div>
 <div class="ttc" id="aclassros2__canopen_1_1Motor402_html_acb126429df9ce6b6cd7c8b0a8ef324a7"><div class="ttname"><a href="classros2__canopen_1_1Motor402.html#acb126429df9ce6b6cd7c8b0a8ef324a7">ros2_canopen::Motor402::handleWrite</a></div><div class="ttdeci">void handleWrite()</div><div class="ttdoc">Writes objects to the drive.</div></div>
 <div class="ttc" id="aclassros2__canopen_1_1Motor402_html_ace423d81bdcbaf368ca3edba49b6655a"><div class="ttname"><a href="classros2__canopen_1_1Motor402.html#ace423d81bdcbaf368ca3edba49b6655a">ros2_canopen::Motor402::registerDefaultModes</a></div><div class="ttdeci">virtual void registerDefaultModes()</div><div class="ttdoc">Tries to register the standard operation modes defined in cia402.</div><div class="ttdef"><b>Definition</b> motor.hpp:206</div></div>

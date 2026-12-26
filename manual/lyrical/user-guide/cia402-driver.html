@@ -301,39 +301,43 @@ the drive status, operation mode and sending target values to the motion control
 <td><p>int</p></td>
 <td><p>The state to switch the operation mode in.</p></td>
 </tr>
-<tr class="row-odd"><td><p>scale_pos_to_dev</p></td>
+<tr class="row-odd"><td><p>release_halt_without_target</p></td>
+<td><p>bool</p></td>
+<td><p>Release the halt bit (controlword bit 8) in Operation Enabled even when no target has been set for the active mode. Workaround for drives that refuse to change the mode of operation while halt is set. Caution: the drive will act on the target value currently stored in its object dictionary. Default: false.</p></td>
+</tr>
+<tr class="row-even"><td><p>scale_pos_to_dev</p></td>
 <td><p>double</p></td>
 <td><p>Scaling factor to convert from SI units to device units for position.</p></td>
 </tr>
-<tr class="row-even"><td><p>offset_pos_to_dev</p></td>
+<tr class="row-odd"><td><p>offset_pos_to_dev</p></td>
 <td><p>double</p></td>
 <td><p>Offset in device units added to scaled position commands sent to the device.</p></td>
 </tr>
-<tr class="row-odd"><td><p>scale_vel_to_dev</p></td>
+<tr class="row-even"><td><p>scale_vel_to_dev</p></td>
 <td><p>double</p></td>
 <td><p>Scaling factor to convert from SI units to device units for velocity.</p></td>
 </tr>
-<tr class="row-even"><td><p>scale_pos_from_dev</p></td>
+<tr class="row-odd"><td><p>scale_pos_from_dev</p></td>
 <td><p>double</p></td>
 <td><p>Scaling factor to convert from device units to SI units for position.</p></td>
 </tr>
-<tr class="row-odd"><td><p>offset_pos_from_dev</p></td>
+<tr class="row-even"><td><p>offset_pos_from_dev</p></td>
 <td><p>double</p></td>
 <td><p>Offset in SI units to added to scaled position reports from the device.</p></td>
 </tr>
-<tr class="row-even"><td><p>scale_vel_from_dev</p></td>
+<tr class="row-odd"><td><p>scale_vel_from_dev</p></td>
 <td><p>double</p></td>
 <td><p>Scaling factor to convert from device units to SI units for velocity.</p></td>
 </tr>
-<tr class="row-odd"><td><p>position_mode</p></td>
+<tr class="row-even"><td><p>position_mode</p></td>
 <td><p>int</p></td>
 <td><p>The drives operation mode to use for the position interface</p></td>
 </tr>
-<tr class="row-even"><td><p>velocity_mode</p></td>
+<tr class="row-odd"><td><p>velocity_mode</p></td>
 <td><p>int</p></td>
 <td><p>The drives operation mode to use for the velocity interface</p></td>
 </tr>
-<tr class="row-odd"><td><p>torque_mode</p></td>
+<tr class="row-even"><td><p>torque_mode</p></td>
 <td><p>int</p></td>
 <td><p>The drives operation mode to use for the torque interface</p></td>
 </tr>
