@@ -23,6 +23,9 @@ Services
   * - ~/nmt_reset_node
     - Trigger
     - Resets CANopen Device the Proxy Device Node manages.
+  * - ~/nmt_start_node
+    - Trigger
+    - Sends NMT start to the CANopen Device the Proxy Device Node manages.
   * - ~/sdo_read
     - CORead
     - Reads an SDO object from the specified index, subindex and datatype of the remote device.

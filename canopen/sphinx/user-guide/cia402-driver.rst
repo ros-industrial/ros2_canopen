@@ -25,6 +25,9 @@ Services
   * - ~/nmt_reset_node
     - Trigger
     - Resets CANopen Device the Proxy Device Node manages.
+  * - ~/nmt_start_node
+    - Trigger
+    - Sends NMT start to the CANopen Device the Proxy Device Node manages.
   * - ~/sdo_read
     - CORead
     - Reads an SDO object from the specified index, subindex and datatype of the remote device.
@@ -39,7 +42,13 @@ Services
     - Recovers motion controller
   * - ~/halt
     - Trigger
-    - Stops motion controller
+    - Quick stop (CiA 402 transition 11 to Quick Stop Active).
+  * - ~/enable
+    - Trigger
+    - Switches the drive to Operation Enabled
+  * - ~/disable
+    - Trigger
+    - Switches the drive to Switched On (drive function disabled)
   * - ~/position_mode
     - Trigger
     - Switches to profiled position mode
@@ -62,8 +71,8 @@ Services
     - Trigger
     - Switches to interpolated position mode, only linear mode with fixed time is supported
   * - ~/target
-    - CODouble
-    - Sets the target value. Only accepted when an operation mode is set.
+    - COTargetDouble
+    - Sets the target value. Only accepted in Operation Enabled with an operation mode set.
 
 Publishers
 ----------
@@ -96,9 +105,6 @@ Subscribers
   * - Topic
     - Type
     - Description
-  * - ~/target
-    - COTargetDouble
-    - Sets target value.
   * - ~/tpdo
     - COData
     - Writes received data to remote device if the specified object is RPDO mapped on remote device.
@@ -117,7 +123,7 @@ Additional parameters that can be used in bus.yml for this driver.
     - Description
   * - polling
     - bool
-    - Enables polling of the drive status. Default: true. If false, period will be used to run a ros2 timer as update loop. If true, the update loop will be triggered by the sync signal and directly executed in the canopen realtime loop. This requires all data processed in the update loop to be PDO, otherwise the loop will get stuck. This can speed reduce processor load significantly though.
+    - Selects how the update loop is triggered. Default: true. If true, a ros2 timer runs the update loop every period. If false, the update loop is triggered by the sync signal and directly executed in the canopen realtime loop; period is not used. This requires all data processed in the update loop to be PDO, otherwise the loop will get stuck. This can reduce processor load significantly though.
   * - period
     - Milliseconds
     - Refresh period for 402 state machine. Should be similar to sync period of master.
