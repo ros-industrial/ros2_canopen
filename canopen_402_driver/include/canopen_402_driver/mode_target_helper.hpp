@@ -35,8 +35,8 @@ namespace ros2_canopen
 template <typename T>
 class ModeTargetHelper : public Mode
 {
-  T target_;
-  std::atomic<bool> has_target_;
+  T target_{};
+  std::atomic<bool> has_target_{false};
 
 public:
   ModeTargetHelper(uint16_t mode) : Mode(mode) {}
