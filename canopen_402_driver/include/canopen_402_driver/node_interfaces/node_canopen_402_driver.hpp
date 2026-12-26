@@ -167,8 +167,7 @@ public:
   /**
    * @brief Service Callback to disable device
    *
-   * Calls Motor402::handleDisable function. Brings motor to switched on
-   * disabled state.
+   * Calls Motor402::handleDisable function; see there for the end state.
    *
    * @param [in] request
    * @param [out] response
