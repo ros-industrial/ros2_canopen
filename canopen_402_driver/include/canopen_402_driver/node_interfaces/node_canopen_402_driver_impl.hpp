@@ -261,13 +261,9 @@ void NodeCanopen402Driver<NODETYPE>::configure_common()
   catch (...)
   {
   }
-  try
-  {
-    switching_state = std::optional(this->config_["switching_state"].template as<int>());
-  }
-  catch (...)
-  {
-  }
+  // A malformed value must fail configure, not fall back to the default; a blank entry is unset
+  if (const auto n = this->config_["switching_state"]; n.IsDefined() && !n.IsNull())
+    switching_state = n.template as<int>();
   try
   {
     homing_timeout_seconds =
@@ -284,19 +280,27 @@ void NodeCanopen402Driver<NODETYPE>::configure_common()
   scale_eff_from_dev_ = scale_eff_from_dev.value_or(0.001);
   offset_pos_to_dev_ = offset_pos_to_dev.value_or(0.0);
   offset_pos_from_dev_ = offset_pos_from_dev.value_or(0.0);
-  switching_state_ = (ros2_canopen::State402::InternalState)switching_state.value_or(
-    (int)ros2_canopen::State402::InternalState::Operation_Enable);
+  // States 2-5 only: 6 (Quick Stop Active) would quick-stop the drive on every mode switch
+  const int state = switching_state.value_or(ros2_canopen::State402::Operation_Enable);
+  if (
+    state < ros2_canopen::State402::Switch_On_Disabled ||
+    state > ros2_canopen::State402::Operation_Enable)
+  {
+    throw DriverException("switching_state must be 2 (Switch On Disabled) to 5 (Operation Enable)");
+  }
+  switching_state_ = static_cast<ros2_canopen::State402::InternalState>(state);
   homing_timeout_seconds_ = homing_timeout_seconds.value_or(10);
 
   // Multi-channel configuration
-  num_channels_ = 1;
-  try
+  int num_channels = 1;
+  if (const auto n = this->config_["num_channels"]; n.IsDefined() && !n.IsNull())
+    num_channels = n.template as<int>();
+  // CiA 402 profile area 0x6000-0x9FFF holds at most 8 axes, axis n (0 to 7) at 0x6000 + n * 0x800
+  if (num_channels < 1 || num_channels > 8)
   {
-    num_channels_ = this->config_["num_channels"].template as<uint8_t>();
+    throw DriverException("num_channels must be 1 to 8");
   }
-  catch (...)
-  {
-  }
+  num_channels_ = static_cast<uint8_t>(num_channels);
 
   // Parse channel names
   channel_names_.clear();

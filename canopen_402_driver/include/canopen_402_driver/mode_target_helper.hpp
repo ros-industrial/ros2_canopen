@@ -44,10 +44,9 @@ public:
   T getTarget() { return target_; }
   virtual bool setTarget(const double & val)
   {
-    if (std::isnan(val))
+    if (!std::isfinite(val))
     {
-      // std::cout << "canopen_402 target command is not a number" << std::endl;
-      RCLCPP_DEBUG(rclcpp::get_logger("canopen_402_target"), "Target command is not a number");
+      RCLCPP_DEBUG(rclcpp::get_logger("canopen_402_target"), "Target command is not finite");
       return false;
     }
 
