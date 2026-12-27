@@ -170,9 +170,15 @@ public:
    * device to switched on state (CIA402): operation is disabled, the power
    * stage stays switched on. A drive below Switched On (Switch On Disabled,
    * Ready To Switch On) is already disabled and stays there. From Quick Stop
-   * Active, which has no transition to Switched On, it waits for standstill
-   * (statusword bit 10) and switches the voltage off (transition 12, Switch On
-   * Disabled).
+   * Active, which has no transition to Switched On, it waits for standstill and
+   * switches the voltage off (transition 12, Switch On Disabled). Standstill
+   * means that statusword bit 10 is set and the velocity actual value (0x606C)
+   * is zero or has changed its sign since the call began. If the drive does not
+   * show that within 5 s, for example because it never sets bit 10 after a quick
+   * stop or the noise of 0x606C stays on one side of zero, or if 0x606C cannot be
+   * read, the call fails and the drive stays in Quick Stop Active. A TPDO-mapped
+   * 0x606C must be sent cyclically: the driver trusts the last value, 0 if none
+   * ever arrived.
    */
   bool handleDisable();
 

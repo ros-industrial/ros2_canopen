@@ -514,11 +514,41 @@ bool Motor402::handleDisable()
     // Quick Stop Active has no transition to Switched On; disable voltage (transition 12)
     // leads to Switch On Disabled. It would cut a running quick-stop ramp, so wait until
     // the drive reports standstill (target reached) first, or leaves the state on its own
-    // (quick stop option codes 0..4).
+    // (quick stop option codes 0..4). Target reached can still be set from the time before the
+    // stop (profile velocity at constant speed), so the axis must also stand still.
     const auto deadline = std::chrono::steady_clock::now() + state_switch_timeout_;
-    while (state_handler_.getState() == State402::Quick_Stop_Active &&
-           !(status_word_ & (1 << State402::SW_Target_reached)))
+    const auto read_velocity = [this](int32_t & velocity)
     {
+      const uint16_t index = get_channel_index(0x606C);
+      // Not get_speed(): it returns the local copy, often 0, when the SDO upload fails.
+      if (!driver->is_tpdo_mapped(index, 0))
+      {
+        return driver->sync_sdo_read_typed<int32_t>(index, 0, velocity, state_switch_timeout_);
+      }
+      velocity = driver->universal_get_value<int32_t>(index, 0);
+      return true;
+    };
+    int32_t first_velocity = 0;
+    const bool readable = read_velocity(first_velocity);
+    while (state_handler_.getState() == State402::Quick_Stop_Active)
+    {
+      if (status_word_ & (1 << State402::SW_Target_reached))
+      {
+        if (!readable)
+        {
+          RCLCPP_ERROR(
+            rclcpp::get_logger("canopen_402_driver"),
+            "Disable: cannot read the velocity (0x606C), standstill not confirmed");
+          return false;
+        }
+        // Zero or a changed sign needs no threshold in the drive's velocity units.
+        int32_t velocity = 0;
+        if (read_velocity(velocity))
+        {
+          if (first_velocity == 0) first_velocity = velocity;
+          if (velocity == 0 || (velocity < 0) != (first_velocity < 0)) break;
+        }
+      }
       if (std::chrono::steady_clock::now() > deadline)
       {
         RCLCPP_ERROR(

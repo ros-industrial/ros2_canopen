@@ -248,6 +248,20 @@ struct DriveBridge : ros2_canopen::LelyDriverBridge
     dictionary_->setVal<uint16_t>(0x6041, 0, sw);
   }
 
+  void set_velocity(int32_t velocity)
+  {
+    std::scoped_lock lock(dictionary_mutex_);
+    dictionary_->setVal<int32_t>(0x606C, 0, velocity);
+  }
+
+  // As with an EDS without 0x606C: every read of it fails.
+  void remove_velocity()
+  {
+    std::scoped_lock lock(dictionary_mutex_);
+    pdo_map_->erase(0x606C);
+    co_obj_destroy(dictionary_->find(0x606C));
+  }
+
   void set_supported_drive_modes(uint32_t modes)
   {
     std::scoped_lock lock(dictionary_mutex_);
@@ -403,6 +417,114 @@ TEST_F(Motor402Drive, DisableFromQuickStopSwitchesVoltageOffAtStandstill)
   set_state(state_);
   EXPECT_TRUE(run([this] { return motor_->handleDisable(); }));
   EXPECT_EQ(state_, S::Switch_On_Disabled);
+}
+
+// Quick stop from constant speed in profile velocity mode: target reached is already set. The
+// drive clears it while it brakes, or keeps it (the parameter).
+class DisableWhileBraking : public Motor402Drive, public ::testing::WithParamInterface<bool>
+{
+};
+
+TEST_P(DisableWhileBraking, SwitchesVoltageOffAtZeroVelocity)
+{
+  const uint16_t target_reached = 1 << S::SW_Target_reached;
+  ASSERT_TRUE(run([this] { return motor_->handleInit(); }));
+  bridge_->set_velocity(1000);
+  ASSERT_TRUE(motor_->handleHalt());
+  sw_flags_ = GetParam() ? target_reached : 0;
+  cycle();
+  ASSERT_EQ(state_, S::Quick_Stop_Active);
+  std::promise<void> started;
+  auto result = std::async(
+    std::launch::async,
+    [&]
+    {
+      started.set_value();
+      return motor_->handleDisable();
+    });
+  started.get_future().wait();
+  for (int32_t velocity = 950; velocity > 0; velocity -= 50)
+  {
+    bridge_->set_velocity(velocity);
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    cycle();
+    ASSERT_EQ(state_, S::Quick_Stop_Active) << "voltage off at velocity " << velocity;
+  }
+  bridge_->set_velocity(0);
+  sw_flags_ = target_reached;
+  while (result.wait_for(std::chrono::milliseconds(1)) != std::future_status::ready) cycle();
+  EXPECT_TRUE(result.get());
+  EXPECT_EQ(state_, S::Switch_On_Disabled);
+}
+
+INSTANTIATE_TEST_SUITE_P(KeepsTargetReached, DisableWhileBraking, ::testing::Bool());
+
+// The velocity of a held axis is noisy (the parameter): around zero without ever showing it, or
+// on one side with a zero now and then. Each value lasts for several polls of the driver.
+class DisableAtNoisyStandstill : public Motor402Drive,
+                                 public ::testing::WithParamInterface<std::vector<int32_t>>
+{
+};
+
+TEST_P(DisableAtNoisyStandstill, SwitchesVoltageOff)
+{
+  ASSERT_TRUE(run([this] { return motor_->handleInit(); }));
+  ASSERT_TRUE(motor_->handleHalt());
+  sw_flags_ = 1 << S::SW_Target_reached;
+  cycle();
+  ASSERT_EQ(state_, S::Quick_Stop_Active);
+  const std::vector<int32_t> noise = GetParam();
+  bridge_->set_velocity(noise[0]);
+  auto result = std::async(std::launch::async, [this] { return motor_->handleDisable(); });
+  for (size_t i = 1; result.wait_for(std::chrono::milliseconds(1)) != std::future_status::ready;
+       ++i)
+  {
+    bridge_->set_velocity(noise[(i / 32) % noise.size()]);
+    cycle();
+  }
+  EXPECT_TRUE(result.get());
+  EXPECT_EQ(state_, S::Switch_On_Disabled);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+  Noise, DisableAtNoisyStandstill,
+  ::testing::Values(std::vector<int32_t>{2, -1}, std::vector<int32_t>{1, 2, 9, 1, 0}));
+
+// The velocity is 0 when the call begins, then the axis creeps, e.g. under a hanging load: going
+// from 0 to a negative velocity is no change of sign.
+TEST_F(Motor402Drive, DisableWaitsWhileTheAxisCreeps)
+{
+  ASSERT_TRUE(run([this] { return motor_->handleInit(); }));
+  ASSERT_TRUE(motor_->handleHalt());
+  cycle();
+  ASSERT_EQ(state_, S::Quick_Stop_Active);
+  auto result = std::async(std::launch::async, [this] { return motor_->handleDisable(); });
+  std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  bridge_->set_velocity(-3);
+  sw_flags_ = 1 << S::SW_Target_reached;
+  for (int i = 0; i < 20; ++i)
+  {
+    cycle();
+    ASSERT_EQ(state_, S::Quick_Stop_Active) << "voltage off while the axis creeps";
+    std::this_thread::sleep_for(std::chrono::milliseconds(5));
+  }
+  bridge_->set_velocity(0);
+  while (result.wait_for(std::chrono::milliseconds(1)) != std::future_status::ready) cycle();
+  EXPECT_TRUE(result.get());
+  EXPECT_EQ(state_, S::Switch_On_Disabled);
+}
+
+// Without a velocity nothing shows that the axis stands still, even with target reached set.
+TEST_F(Motor402Drive, DisableFailsWhenTheVelocityCannotBeRead)
+{
+  ASSERT_TRUE(run([this] { return motor_->handleInit(); }));
+  bridge_->remove_velocity();
+  ASSERT_TRUE(motor_->handleHalt());
+  sw_flags_ = 1 << S::SW_Target_reached;
+  cycle();
+  ASSERT_EQ(state_, S::Quick_Stop_Active);
+  EXPECT_FALSE(run([this] { return motor_->handleDisable(); }));
+  EXPECT_EQ(state_, S::Quick_Stop_Active);
 }
 
 // Disable voltage would cut a quick stop that is still braking: without standstill, disable
