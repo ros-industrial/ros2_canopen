@@ -19,6 +19,8 @@
 #include <future>
 #include <memory>
 #include <set>
+#include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -283,6 +285,8 @@ protected:
   std::unique_ptr<Master> master_;
   std::shared_ptr<DriveBridge> bridge_;
   std::shared_ptr<ros2_canopen::Motor402> motor_;
+  std::shared_ptr<ros2_canopen::DiagnosticsCollector> diagnostics_ =
+    std::make_shared<ros2_canopen::DiagnosticsCollector>();
   S::InternalState state_ = S::Switch_On_Disabled;
   uint16_t previous_cw_ = 0;
   uint16_t sw_flags_ = 0;  // extra statusword bits, e.g. target reached
@@ -294,7 +298,7 @@ protected:
     master_->UpdateTpdoMapping();
     bridge_ = std::make_shared<DriveBridge>(exec_, *master_, 2, "drive", MOTOR402_DRIVE_EDS, "");
     motor_ = std::make_shared<ros2_canopen::Motor402>(bridge_, S::Operation_Enable, 0);
-    motor_->set_diagnostic_status_msgs(nullptr, false);
+    motor_->set_diagnostic_status_msgs(diagnostics_, true);
     set_state(S::Switch_On_Disabled);
   }
 
@@ -315,12 +319,22 @@ protected:
   // Runs `request` while the drive reacts to every controlword write, one PDO cycle per
   // iteration as the driver's poll timer does. With `fault_returns`, the first fault reset is
   // accepted but the fault comes back within that cycle: the drive reports Fault Reaction
-  // Active, then Fault, and Motor402 still has the fault reset bit set.
+  // Active, then Fault, and Motor402 still has the fault reset bit set. The drive leaves Fault
+  // Reaction Active without a command, so it stays there until `request` has seen it: a request
+  // thread that wakes up later would find Fault again and never notice the lost reset.
   bool run(const std::function<bool()> & request, bool fault_returns = false)
   {
     auto result = std::async(std::launch::async, request);
+    // Motor402 logs the next state, Fault, when it handles Fault Reaction Active.
+    const std::string fault_reaction_seen = "State switched to: " + std::to_string(S::Fault);
     while (result.wait_for(std::chrono::milliseconds(1)) != std::future_status::ready)
     {
+      if (
+        state_ == S::Fault_Reaction_Active &&
+        diagnostics_->getValue("cia402_state") != fault_reaction_seen)
+      {
+        continue;
+      }
       motor_->handleWrite();
       uint16_t cw = bridge_->controlword();
       S::InternalState next = drive_reacts(state_, previous_cw_, cw);
