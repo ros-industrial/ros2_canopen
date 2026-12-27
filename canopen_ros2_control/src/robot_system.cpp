@@ -96,10 +96,11 @@ hardware_interface::CallbackReturn RobotSystem::on_init(
     if (driver_type == "ros2_canopen::Cia402Driver")
     {
       auto data = Cia402Data();
-      if (data.init_data(joint, config.dump_device(joint.parameters["device_name"])))
+      if (!data.init_data(joint, config.dump_device(joint.parameters["device_name"])))
       {
-        robot_motor_data_.push_back(data);
+        return CallbackReturn::ERROR;
       }
+      robot_motor_data_.push_back(data);
     }
     else
     {
@@ -139,7 +140,7 @@ hardware_interface::CallbackReturn RobotSystem::on_activate(
 {
   for (auto & data : robot_motor_data_)
   {
-    if (!data.driver->init_motor())
+    if (!data.driver->init_motor(data.channel))
     {
       RCLCPP_ERROR(robot_system_logger, "Failed to activate '%s'", data.joint_name.c_str());
       return CallbackReturn::FAILURE;
@@ -152,7 +153,7 @@ hardware_interface::CallbackReturn RobotSystem::on_deactivate(
 {
   for (auto & data : robot_motor_data_)
   {
-    if (!data.driver->halt_motor())
+    if (!data.driver->halt_motor(data.channel))
     {
       RCLCPP_ERROR(robot_system_logger, "Failed to deactivate '%s'", data.joint_name.c_str());
       return CallbackReturn::FAILURE;
