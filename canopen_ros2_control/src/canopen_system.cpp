@@ -83,6 +83,11 @@ hardware_interface::CallbackReturn CanopenSystem::on_configure(
 
   // threads
   spin_thread_ = std::make_unique<std::thread>(&CanopenSystem::spin, this);
+  // cancel() is lost if it comes before spin(): clean() would then wait for the thread forever.
+  while (rclcpp::ok() && !executor_->is_spinning())
+  {
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
 
   // An exception here would terminate the controller_manager. Fail the transition
   // instead, so configure can be retried.
