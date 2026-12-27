@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.8)
+cmake_minimum_required(VERSION 3.10)
 project(canopen_ros2_control)
 
 if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
@@ -75,6 +75,10 @@ if(BUILD_TESTING)
   #ament_add_gmock(test_canopen_system test/test_canopen_system.cpp)
   #target_include_directories(test_canopen_system PRIVATE include)
   #target_link_libraries(test_canopen_system ...
+
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_configure_failure test/test_configure_failure.cpp)
+  target_link_libraries(test_configure_failure canopen_ros2_control)
 endif()
 
 ament_export_include_directories(
