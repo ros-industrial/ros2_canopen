@@ -232,15 +232,25 @@ public:
       {
         return 0.0;
       }
-      bool has_object = this->driver->has_object(idx, 0);
-      effort_support_state_.store(has_object ? 1 : 0);
-      if (!has_object)
+      if (!this->driver->has_object(idx, 0))
       {
+        effort_support_state_.store(0);
         RCLCPP_WARN(
           rclcpp::get_logger("canopen_402_driver"),
           "Effort interface disabled: object 0x6077:00 not found in EDS/OD.");
         return 0.0;
       }
+      // Effort is read every control cycle, so only support it when it arrives by TPDO.
+      // Polling it via SDO would block the read loop for up to sdo_timeout per cycle.
+      if (!this->driver->is_tpdo_mapped(idx, 0))
+      {
+        effort_support_state_.store(0);
+        RCLCPP_WARN(
+          rclcpp::get_logger("canopen_402_driver"),
+          "Effort interface disabled: object 0x6077:00 is not mapped into a TPDO.");
+        return 0.0;
+      }
+      effort_support_state_.store(1);
     }
     return (double)this->driver->universal_get_value<int16_t>(idx, 0);
   }
@@ -274,6 +284,22 @@ public:
     supported_drive_modes_.store(supported_drive_modes);
   }
 
+  /**
+   * @brief Release CW_Halt in Operation Enabled even if the active mode has no target.
+   *
+   * By default the halt bit stays set until the selected mode has received a target.
+   * Some drives refuse to change their mode of operation while the halt bit is set,
+   * which makes the mode switch time out before a target can ever be sent.
+   * Enabling this works around such drives. Note that the drive will then act on the
+   * target value that is currently stored in its object dictionary.
+   *
+   * @param release_halt true to release the halt bit without a target
+   */
+  void set_release_halt_without_target(bool release_halt)
+  {
+    release_halt_without_target_ = release_halt;
+  }
+
 private:
   virtual bool isModeSupportedByDevice(uint16_t mode);
   void registerMode(uint16_t id, const ModeSharedPtr & m);
@@ -283,11 +309,12 @@ private:
   bool switchMode(uint16_t mode);
   bool switchState(const State402::InternalState & target);
 
-  std::atomic<uint16_t> status_word_;
-  uint16_t control_word_;
+  std::atomic<uint16_t> status_word_{0};
+  // 0 = Disable Voltage: the poll timer sends it before handleInit() sets a command.
+  uint16_t control_word_ = 0;
   std::mutex cw_mutex_;
-  std::atomic<bool> start_fault_reset_;
-  std::atomic<State402::InternalState> target_state_;
+  std::atomic<bool> start_fault_reset_{false};
+  std::atomic<State402::InternalState> target_state_{State402::Unknown};
 
   State402 state_handler_;
 
@@ -297,13 +324,14 @@ private:
   std::unordered_map<uint16_t, AllocFuncType> mode_allocators_;
 
   ModeSharedPtr selected_mode_;
-  uint16_t mode_id_;
+  uint16_t mode_id_ = 0;
   std::condition_variable mode_cond_;
   std::mutex mode_mutex_;
   const State402::InternalState switching_state_;
   const bool monitor_mode_;
   const std::chrono::seconds state_switch_timeout_;
   const int homing_timeout_seconds_;
+  bool release_halt_without_target_ = false;
 
   std::shared_ptr<LelyDriverBridge> driver;
 
@@ -321,7 +349,7 @@ private:
   std::atomic<int64_t> supported_drive_modes_{-1};
 
   // Diagnostic components
-  std::atomic<bool> enable_diagnostics_;
+  std::atomic<bool> enable_diagnostics_{false};
   std::shared_ptr<DiagnosticsCollector> diag_collector_;
 
   // -1 unknown, 0 missing, 1 present

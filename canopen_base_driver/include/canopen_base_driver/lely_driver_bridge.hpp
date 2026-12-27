@@ -104,64 +104,52 @@ public:
     // return pdo_map;
   }
 
-  void fetchRPDO(std::shared_ptr<PDOMap> map)
-  {
-    for (int index = 0; index < 256; index++)
-    {
-      for (int subindex = 1; subindex < 9; subindex++)
-      {
-        auto obj = find(0x1600 + index, subindex);
-        if (obj == nullptr)
-        {
-          continue;
-        }
-        uint32_t data;
-        {
-          data = obj->getVal<CO_DEFTYPE_UNSIGNED32>();
-        }
-        uint8_t tmps = (data >> 8) & 0xFF;
-        uint16_t tmpi = (data >> 16) & 0xFFFF;
-        if (tmpi == 0U)
-        {
-          continue;
-        }
-        pdo_mapping mapping;
-        mapping.is_rpdo = true;
-        mapping.is_tpdo = false;
-        (*map)[tmpi][tmps] = mapping;
-        std::cout << "Found rpdo mapped object: index=" << std::hex << (int)tmpi
-                  << " subindex=" << (int)tmps << std::endl;
-      }
-    }
-  }
-  void fetchTPDO(std::shared_ptr<PDOMap> map)
-  {
-    for (int index = 0; index < 256; index++)
-    {
-      for (int subindex = 1; subindex < 9; subindex++)
-      {
-        auto obj = find(0x1A00 + index, subindex);
-        if (obj == nullptr)
-        {
-          continue;
-        }
-        uint32_t data;
-        {
-          data = obj->getVal<CO_DEFTYPE_UNSIGNED32>();
-        }
-        uint8_t tmps = (data >> 8) & 0xFF;
-        uint16_t tmpi = (data >> 16) & 0xFFFF;
-        if (tmpi == 0U)
-        {
-          continue;
-        }
+  void fetchRPDO(std::shared_ptr<PDOMap> map) { fetchPDO(map, 0x1400, 0x1600, true); }
+  void fetchTPDO(std::shared_ptr<PDOMap> map) { fetchPDO(map, 0x1800, 0x1A00, false); }
 
+  /**
+   * @brief Add the objects mapped into the valid PDOs to the map.
+   *
+   * Only the number of entries given by sub-index 0 of the mapping parameter is used, and
+   * PDOs whose COB-ID has the "not valid" bit (31) set are skipped. Otherwise entries left
+   * over from the EDS defaults would be reported as mapped.
+   */
+  void fetchPDO(
+    std::shared_ptr<PDOMap> map, uint16_t comm_base, uint16_t mapping_base, bool is_rpdo)
+  {
+    for (int index = 0; index < 256; index++)
+    {
+      auto cob_id = find(comm_base + index, 1);
+      auto count = find(mapping_base + index, 0);
+      if (cob_id == nullptr || count == nullptr)
+      {
+        continue;
+      }
+      if (cob_id->getVal<CO_DEFTYPE_UNSIGNED32>() & 0x80000000)
+      {
+        continue;
+      }
+      uint8_t num_entries = count->getVal<CO_DEFTYPE_UNSIGNED8>();
+      for (int subindex = 1; subindex <= num_entries; subindex++)
+      {
+        auto obj = find(mapping_base + index, subindex);
+        if (obj == nullptr)
+        {
+          continue;
+        }
+        uint32_t data = obj->getVal<CO_DEFTYPE_UNSIGNED32>();
+        uint8_t tmps = (data >> 8) & 0xFF;
+        uint16_t tmpi = (data >> 16) & 0xFFFF;
+        if (tmpi == 0U)
+        {
+          continue;
+        }
         pdo_mapping mapping;
-        mapping.is_rpdo = false;
-        mapping.is_tpdo = true;
+        mapping.is_rpdo = is_rpdo;
+        mapping.is_tpdo = !is_rpdo;
         (*map)[tmpi][tmps] = mapping;
-        std::cout << "Found tpdo mapped object: index=" << std::hex << (int)tmpi
-                  << " subindex=" << (int)tmps << std::endl;
+        std::cout << "Found " << (is_rpdo ? "rpdo" : "tpdo") << " mapped object: index=" << std::hex
+                  << (int)tmpi << " subindex=" << (int)tmps << std::endl;
       }
     }
   }
@@ -286,26 +274,28 @@ protected:
 
   // NMT synchronisation items
   std::promise<canopen::NmtState> nmt_state_promise;
-  std::atomic<bool> nmt_state_is_set;
+  std::atomic<bool> nmt_state_is_set{false};
   std::mutex nmt_mtex;
 
   // RPDO synchronisation items
   std::promise<COData> rpdo_promise;
-  std::atomic<bool> rpdo_is_set;
+  std::atomic<bool> rpdo_is_set{false};
   std::mutex pdo_mtex;
   std::shared_ptr<SafeQueue<COData>> rpdo_queue;
 
   // EMCY synchronisation items
   std::promise<COEmcy> emcy_promise;
-  std::atomic<bool> emcy_is_set;
+  std::atomic<bool> emcy_is_set{false};
   std::mutex emcy_mtex;
   std::shared_ptr<SafeQueue<COEmcy>> emcy_queue;
 
   // BOOT synchronisation items
-  std::atomic<bool> booted;
-  char boot_status;
+  std::atomic<bool> booted{false};
+  char boot_status = 0;
+  // Set by OnBoot(), consumed by wait_for_boot(); guarded by boot_mtex.
+  bool boot_done_ = false;
   std::string boot_what;
-  canopen::NmtState boot_state;
+  canopen::NmtState boot_state{};
   std::condition_variable boot_cond;
   std::mutex boot_mtex;
   std::chrono::milliseconds boot_timeout_;
@@ -429,6 +419,23 @@ public:
   {
     std::scoped_lock<std::mutex> lck(this->dictionary_mutex_);
     return this->dictionary_->find(idx, subidx) != nullptr;
+  }
+
+  /**
+   * @brief Check whether an object is mapped into one of the device's TPDOs.
+   *
+   * Values of TPDO-mapped objects are updated cyclically, so @ref universal_get_value
+   * reads them from the local dictionary instead of doing a blocking SDO upload.
+   */
+  bool is_tpdo_mapped(uint16_t idx, uint8_t subidx) const
+  {
+    auto object = this->pdo_map_->find(idx);
+    if (object == this->pdo_map_->end())
+    {
+      return false;
+    }
+    auto entry = object->second.find(subidx);
+    return entry != object->second.end() && entry->second.is_tpdo;
   }
 
   /**
@@ -680,16 +687,19 @@ public:
    */
   bool wait_for_boot()
   {
-    if (booted.load()) return true;
-
     std::unique_lock<std::mutex> lck(boot_mtex);
-    auto status = boot_cond.wait_for(lck, boot_timeout_);
-
-    if (status == std::cv_status::timeout)
+    if (booted.load())
+    {
+      boot_done_ = false;  // consumed, like below
+      return true;
+    }
+    // The predicate ignores spurious wakeups and catches an OnBoot() before the wait started.
+    if (!boot_cond.wait_for(lck, boot_timeout_, [this] { return boot_done_; }))
     {
       throw std::system_error(
         static_cast<int>(LelyBridgeErrc::TimeOut), LelyBridgeErrCategory(), "Boot Timeout");
     }
+    boot_done_ = false;  // a retry waits for the next boot
 
     if ((boot_status != 0) && (boot_status != 'L'))
     {
@@ -713,7 +723,13 @@ public:
    */
   void Boot()
   {
-    booted.store(false);
+    {
+      // Drop the result of an earlier boot, so wait_for_boot() waits for this one.
+      std::scoped_lock<std::mutex> lck(boot_mtex);
+      booted.store(false);
+      boot_done_ = false;
+      boot_status = 0;
+    }
     FiberDriver::Boot();
   }
 
@@ -784,17 +800,7 @@ public:
   const T universal_get_value(uint16_t index, uint8_t subindex)
   {
     T value = 0;
-    bool is_tpdo = false;
-    if (this->pdo_map_->find(index) != this->pdo_map_->end())
-    {
-      auto object = this->pdo_map_->at(index);
-      if (object.find(subindex) != object.end())
-      {
-        auto entry = object.at(subindex);
-        is_tpdo = entry.is_tpdo;
-      }
-    }
-    if (!is_tpdo)
+    if (!is_tpdo_mapped(index, subindex))
     {
       if (sync_sdo_read_typed<T>(index, subindex, value, this->sdo_timeout))
       {
