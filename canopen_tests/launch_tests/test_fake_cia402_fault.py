@@ -175,6 +175,17 @@ class TestFaultInjection(unittest.TestCase):
             time.sleep(0.05)
         self.assertNotEqual(self.position(), start, "slave did not move after recovery")
 
+    def test_3b_recover_right_after_a_fault_reports_the_real_state(self):
+        # The driver's cached statusword still shows Operation Enabled right after the fault.
+        for _ in range(5):
+            self.assertTrue(self.trigger(SLAVE + "inject_fault"))
+            recovered = self.trigger(DEVICE + "recover")
+            mask, value = OPERATION_ENABLED
+            self.assertEqual(recovered, self.statusword() & mask == value)
+            time.sleep(0.1)  # let the driver see the state before the next recover
+            self.assertTrue(self.trigger(DEVICE + "recover"))
+            self.wait_state(OPERATION_ENABLED)
+
     def test_4_answers_sdo_when_a_mode_switch_ends_a_move(self):
         # still in profile position mode from test_3
         start = self.position()
