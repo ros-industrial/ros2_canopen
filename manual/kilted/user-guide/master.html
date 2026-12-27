@@ -115,7 +115,7 @@
   <section id="master-driver">
 <h1>Master Driver<a class="headerlink" href="#master-driver" title="Link to this heading"></a></h1>
 <p>The master driver handles the creation of the necessary can interface and sets up a canopen event loop which drivers can hook onto.
-In addition, the node offers services for communicating with nodes via nmt and sdo.</p>
+In addition, the node offers services for communicating with nodes via sdo.</p>
 <table class="docutils align-default" id="id1">
 <caption><span class="caption-text">Master Drivers</span><a class="headerlink" href="#id1" title="Link to this table"></a></caption>
 <colgroup>
@@ -155,17 +155,13 @@ In addition, the node offers services for communicating with nodes via nmt and s
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>~/read_sdo</p></td>
+<tr class="row-even"><td><p>~/sdo_read</p></td>
 <td><p>COReadID</p></td>
 <td><p>Reads an SDO object specified by Index, Subindex and Datatype of the device with the specified nodeid.</p></td>
 </tr>
-<tr class="row-odd"><td><p>~/write_sdo</p></td>
+<tr class="row-odd"><td><p>~/sdo_write</p></td>
 <td><p>COWriteID</p></td>
 <td><p>Writes Data to an SDO object specified by Index, Subindex and Datatype on the device with the specified nodeid.</p></td>
-</tr>
-<tr class="row-even"><td><p>~/set_nmt</p></td>
-<td><p>CONmtID</p></td>
-<td><p>Sends the NMT command to the device with the specified nodeid</p></td>
 </tr>
 </tbody>
 </table>
