@@ -305,39 +305,43 @@ the drive status, operation mode and sending target values to the motion control
 <td><p>bool</p></td>
 <td><p>Release the halt bit (controlword bit 8) in Operation Enabled even when no target has been set for the active mode. Workaround for drives that refuse to change the mode of operation while halt is set. Caution: the drive will act on the target value currently stored in its object dictionary. Default: false.</p></td>
 </tr>
-<tr class="row-even"><td><p>scale_pos_to_dev</p></td>
+<tr class="row-even"><td><p>supported_drive_modes</p></td>
+<td><p>uint32</p></td>
+<td><p>Overrides the supported drive modes (object 0x6502) instead of reading them from the device. Use this for drives that do not answer SDO requests for 0x6502 or report incorrect values. Uses the 0x6502 bitmask format, e.g. 0x25 for profiled position, profiled velocity and homing. Applies to all channels. Default: read from device.</p></td>
+</tr>
+<tr class="row-odd"><td><p>scale_pos_to_dev</p></td>
 <td><p>double</p></td>
 <td><p>Scaling factor to convert from SI units to device units for position.</p></td>
 </tr>
-<tr class="row-odd"><td><p>offset_pos_to_dev</p></td>
+<tr class="row-even"><td><p>offset_pos_to_dev</p></td>
 <td><p>double</p></td>
 <td><p>Offset in device units added to scaled position commands sent to the device.</p></td>
 </tr>
-<tr class="row-even"><td><p>scale_vel_to_dev</p></td>
+<tr class="row-odd"><td><p>scale_vel_to_dev</p></td>
 <td><p>double</p></td>
 <td><p>Scaling factor to convert from SI units to device units for velocity.</p></td>
 </tr>
-<tr class="row-odd"><td><p>scale_pos_from_dev</p></td>
+<tr class="row-even"><td><p>scale_pos_from_dev</p></td>
 <td><p>double</p></td>
 <td><p>Scaling factor to convert from device units to SI units for position.</p></td>
 </tr>
-<tr class="row-even"><td><p>offset_pos_from_dev</p></td>
+<tr class="row-odd"><td><p>offset_pos_from_dev</p></td>
 <td><p>double</p></td>
 <td><p>Offset in SI units to added to scaled position reports from the device.</p></td>
 </tr>
-<tr class="row-odd"><td><p>scale_vel_from_dev</p></td>
+<tr class="row-even"><td><p>scale_vel_from_dev</p></td>
 <td><p>double</p></td>
 <td><p>Scaling factor to convert from device units to SI units for velocity.</p></td>
 </tr>
-<tr class="row-even"><td><p>position_mode</p></td>
+<tr class="row-odd"><td><p>position_mode</p></td>
 <td><p>int</p></td>
 <td><p>The drives operation mode to use for the position interface</p></td>
 </tr>
-<tr class="row-odd"><td><p>velocity_mode</p></td>
+<tr class="row-even"><td><p>velocity_mode</p></td>
 <td><p>int</p></td>
 <td><p>The drives operation mode to use for the velocity interface</p></td>
 </tr>
-<tr class="row-even"><td><p>torque_mode</p></td>
+<tr class="row-odd"><td><p>torque_mode</p></td>
 <td><p>int</p></td>
 <td><p>The drives operation mode to use for the torque interface</p></td>
 </tr>
