@@ -11,6 +11,7 @@ find_package(lely_core_libraries REQUIRED)
 find_package(lifecycle_msgs REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_lifecycle REQUIRED)
+find_package(std_srvs REQUIRED)
 
 add_library(
   motion_generator
@@ -58,6 +59,7 @@ target_link_libraries(cia402_slave_node PUBLIC
   motion_generator
   rclcpp::rclcpp
   rclcpp_lifecycle::rclcpp_lifecycle
+  ${std_srvs_TARGETS}
 )
 
 install(TARGETS motion_generator
@@ -94,6 +96,10 @@ if(BUILD_TESTING)
   # a copyright and license is added to all source files
   set(ament_cmake_cpplint_FOUND TRUE)
   ament_lint_auto_find_test_dependencies()
+
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_motion_generator test/test_motion_generator.cpp)
+  target_link_libraries(test_motion_generator motion_generator)
 endif()
 
 ament_export_include_directories(
@@ -105,6 +111,7 @@ ament_export_dependencies(
   lifecycle_msgs
   rclcpp
   rclcpp_lifecycle
+  std_srvs
 )
 
 ament_package()
