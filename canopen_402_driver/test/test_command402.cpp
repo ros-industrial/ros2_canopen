@@ -13,6 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 //
+#include <atomic>
 #include <chrono>
 #include <cstdint>
 #include <functional>
@@ -24,6 +25,8 @@
 #include <utility>
 #include <vector>
 
+#include <lely/coapp/slave.hpp>
+#include <lely/ev/fiber_exec.hpp>
 #include <lely/ev/loop.hpp>
 #include <lely/io2/posix/poll.hpp>
 #include <lely/io2/sys/io.hpp>
@@ -269,11 +272,11 @@ struct DriveBridge : ros2_canopen::LelyDriverBridge
   }
 };
 
-// Lely builds its PDO maps on an NMT reset; the test master is never started.
-struct Master : lely::canopen::AsyncMaster
+// The drive's SDO server.
+struct Drive : lely::canopen::BasicSlave
 {
-  using lely::canopen::AsyncMaster::AsyncMaster;
-  using lely::canopen::AsyncMaster::UpdateTpdoMapping;
+  using lely::canopen::BasicSlave::BasicSlave;
+  using lely::canopen::BasicSlave::OnRead;
 };
 
 struct TestMode : ros2_canopen::Mode
@@ -285,6 +288,7 @@ struct TestMode : ros2_canopen::Mode
 };
 
 // Motor402 on a master with a virtual CAN bus; the test plays the drive with drive_reacts().
+// A Lely slave on the same bus answers SDO uploads of the statusword; it never sends its PDOs.
 class Motor402Drive : public ::testing::Test
 {
 protected:
@@ -296,21 +300,50 @@ protected:
   lely::io::Timer timer_{poll_, exec_, CLOCK_MONOTONIC};
   lely::io::VirtualCanController ctrl_{timer_.get_clock()};
   lely::io::VirtualCanChannel chan_{ctx_, exec_};
-  std::unique_ptr<Master> master_;
+  lely::io::Timer drive_timer_{poll_, exec_, CLOCK_MONOTONIC};
+  lely::io::VirtualCanChannel drive_chan_{ctx_, exec_};
+  std::unique_ptr<lely::canopen::AsyncMaster> master_;
+  std::unique_ptr<Drive> drive_;
+  std::thread loop_thread_;
   std::shared_ptr<DriveBridge> bridge_;
   std::shared_ptr<ros2_canopen::Motor402> motor_;
   std::shared_ptr<ros2_canopen::DiagnosticsCollector> diagnostics_ =
     std::make_shared<ros2_canopen::DiagnosticsCollector>();
   S::InternalState state_ = S::Switch_On_Disabled;
   uint16_t previous_cw_ = 0;
-  uint16_t sw_flags_ = 0;  // extra statusword bits, e.g. target reached
+  uint16_t sw_flags_ = 0;                // extra statusword bits, e.g. target reached
+  std::atomic<uint16_t> statusword_{0};  // 0x6041 by SDO
 
   void SetUp() override
   {
     chan_.open(ctrl_);
-    master_ = std::make_unique<Master>(timer_, chan_, MOTOR402_MASTER_DCF, "", 1);
-    master_->UpdateTpdoMapping();
-    bridge_ = std::make_shared<DriveBridge>(exec_, *master_, 2, "drive", MOTOR402_DRIVE_EDS, "");
+    drive_chan_.open(ctrl_);
+    master_ =
+      std::make_unique<lely::canopen::AsyncMaster>(timer_, chan_, MOTOR402_MASTER_DCF, "", 1);
+    drive_ = std::make_unique<Drive>(drive_timer_, drive_chan_, MOTOR402_DRIVE_EDS, "", 2);
+    drive_->OnRead<uint16_t>(
+      0x6041, 0,
+      [this](uint16_t, uint8_t, uint16_t & sw)
+      {
+        sw = statusword_;
+        return std::error_code();
+      });
+    drive_->Reset();
+    loop_thread_ = std::thread(
+      [this]
+      {
+        lely::ev::FiberThread fiber_thread;
+        std::error_code ec;
+        loop_.run(ec);
+      });
+    on_loop(
+      [this]
+      {
+        bridge_ = std::make_shared<DriveBridge>(
+          exec_, *master_, 2, "drive", MOTOR402_DRIVE_EDS, "", std::chrono::seconds(1));
+        master_->Reset();
+      });
+    flush_bus();
     motor_ = std::make_shared<ros2_canopen::Motor402>(bridge_, S::Operation_Enable, 0);
     motor_->set_diagnostic_status_msgs(diagnostics_, true);
     set_state(S::Switch_On_Disabled);
@@ -319,14 +352,47 @@ protected:
   void TearDown() override
   {
     motor_.reset();
-    bridge_.reset();
+    flush_bus();
+    on_loop([this] { bridge_.reset(); });
+    // Before the loop stops: their destructors wait for tasks that run there.
     master_.reset();
+    drive_.reset();
+    loop_.stop();
+    loop_thread_.join();
+  }
+
+  // The frames arrive in order: after this answer none sent before, e.g. the drive's boot-up, is
+  // still on its way. Lely crashes when one reaches a master that is being destroyed. The boot-up
+  // itself cancels a read that is running, so read until there is an answer.
+  void flush_bus()
+  {
+    uint16_t sw = 0;
+    bool answered = false;
+    for (int i = 0; i < 5 && !answered; ++i)
+    {
+      answered = bridge_->sync_sdo_read_typed<uint16_t>(0x6041, 0, sw, std::chrono::seconds(5));
+    }
+    EXPECT_TRUE(answered);
+  }
+
+  // The bridge is a FiberDriver: its fiber executor belongs to the thread that runs the loop.
+  void on_loop(const std::function<void()> & f)
+  {
+    std::promise<void> done;
+    exec_.post(
+      [&]
+      {
+        f();
+        done.set_value();
+      });
+    done.get_future().wait();
   }
 
   void set_state(S::InternalState state)
   {
     state_ = state;
-    bridge_->set_statusword(statusword(state) | sw_flags_);
+    statusword_ = statusword(state) | sw_flags_;
+    bridge_->set_statusword(statusword_);
     motor_->handleRead();
   }
 
