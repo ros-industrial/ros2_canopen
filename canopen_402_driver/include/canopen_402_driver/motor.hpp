@@ -271,6 +271,20 @@ public:
   }
 
   /**
+   * @brief Override the supported drive modes (object 0x6502) reported by the device.
+   *
+   * Some drives do not answer SDO uploads of 0x6502 or report a value that does not
+   * match their actual capabilities. When an override is set, the device is not queried
+   * and the given bitmask is used instead. Must be called before the modes are registered.
+   *
+   * @param supported_drive_modes Bitmask in 0x6502 format (bit n set means mode n+1 is supported)
+   */
+  void set_supported_drive_modes(uint32_t supported_drive_modes)
+  {
+    supported_drive_modes_.store(supported_drive_modes);
+  }
+
+  /**
    * @brief Release CW_Halt in Operation Enabled even if the active mode has no target.
    *
    * By default the halt bit stays set until the selected mode has received a target.
@@ -331,6 +345,8 @@ private:
   const uint16_t op_mode_display_index = 0x6061;
   const uint16_t op_mode_index = 0x6060;
   const uint16_t supported_drive_modes_index = 0x6502;
+  // 0x6502 bitmask from the bus config override, or -1 to read it from the device.
+  std::atomic<int64_t> supported_drive_modes_{-1};
 
   // Diagnostic components
   std::atomic<bool> enable_diagnostics_{false};

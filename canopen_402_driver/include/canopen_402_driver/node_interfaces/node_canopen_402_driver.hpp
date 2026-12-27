@@ -21,6 +21,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <type_traits>
 #include <vector>
@@ -95,6 +96,7 @@ protected:
     ros2_canopen::State402::InternalState::Operation_Enable};
   int homing_timeout_seconds_{10};
   bool release_halt_without_target_{false};
+  std::optional<uint32_t> supported_drive_modes_;
 
   void publish();
   virtual void poll_timer_callback() override;

@@ -279,6 +279,14 @@ void NodeCanopen402Driver<NODETYPE>::configure_common()
   }
   try
   {
+    supported_drive_modes_ =
+      std::optional(this->config_["supported_drive_modes"].template as<uint32_t>());
+  }
+  catch (...)
+  {
+  }
+  try
+  {
     release_halt_without_target =
       std::optional(this->config_["release_halt_without_target"].template as<bool>());
   }
@@ -537,6 +545,10 @@ void NodeCanopen402Driver<NODETYPE>::add_to_master()
   {
     channels_[ch].motor =
       std::make_shared<Motor402>(this->lely_driver_, switching_state_, homing_timeout_seconds_, ch);
+    if (supported_drive_modes_)
+    {
+      channels_[ch].motor->set_supported_drive_modes(*supported_drive_modes_);
+    }
     channels_[ch].motor->set_release_halt_without_target(release_halt_without_target_);
   }
 }
