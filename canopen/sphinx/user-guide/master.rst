@@ -2,7 +2,7 @@ Master Driver
 =============
 
 The master driver handles the creation of the necessary can interface and sets up a canopen event loop which drivers can hook onto.
-In addition, the node offers services for communicating with nodes via nmt and sdo.
+In addition, the node offers services for communicating with nodes via sdo.
 
 .. csv-table:: Master Drivers
    :header: Type, Package, Name
@@ -22,12 +22,9 @@ Services
   * - Services
     - Type
     - Description
-  * - ~/read_sdo
+  * - ~/sdo_read
     - COReadID
     - Reads an SDO object specified by Index, Subindex and Datatype of the device with the specified nodeid.
-  * - ~/write_sdo
+  * - ~/sdo_write
     - COWriteID
     - Writes Data to an SDO object specified by Index, Subindex and Datatype on the device with the specified nodeid.
-  * - ~/set_nmt
-    - CONmtID
-    - Sends the NMT command to the device with the specified nodeid
