@@ -475,8 +475,7 @@ bool Motor402::handleRecover()
     }
   }
   // A late statusword can end the wait early, so the drive has to confirm the result.
-  if (
-    !switchState(State402::Operation_Enable) || read_drive_state() != State402::Operation_Enable)
+  if (!switchState(State402::Operation_Enable) || read_drive_state() != State402::Operation_Enable)
   {
     std::cout << "Could not enable motor" << std::endl;
     return false;
