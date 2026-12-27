@@ -289,7 +289,7 @@ The slave name is the node name that will be assigned to the driver.</p>
 <section id="cmake-configuration-creation">
 <h2>CMAKE Configuration creation<a class="headerlink" href="#cmake-configuration-creation" title="Link to this heading"></a></h2>
 <p>Finally we need to adjust the CMakeLists.txt file to pick everything up correctly.</p>
-<div class="highlight-cmake notranslate"><div class="highlight"><pre><span></span><span class="nb">cmake_minimum_required</span><span class="p">(</span><span class="s">VERSION</span><span class="w"> </span><span class="s">3.8</span><span class="p">)</span>
+<div class="highlight-cmake notranslate"><div class="highlight"><pre><span></span><span class="nb">cmake_minimum_required</span><span class="p">(</span><span class="s">VERSION</span><span class="w"> </span><span class="s">3.10</span><span class="p">)</span>
 <span class="nb">project</span><span class="p">(</span><span class="s">{package_name}</span><span class="p">)</span>
 
 <span class="nb">if</span><span class="p">(</span><span class="s">CMAKE_COMPILER_IS_GNUCXX</span><span class="w"> </span><span class="s">OR</span><span class="w"> </span><span class="s">CMAKE_CXX_COMPILER_ID</span><span class="w"> </span><span class="s">MATCHES</span><span class="w"> </span><span class="s2">&quot;Clang&quot;</span><span class="p">)</span>

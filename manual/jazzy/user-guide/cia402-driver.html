@@ -162,57 +162,69 @@ the drive status, operation mode and sending target values to the motion control
 <td><p>Trigger</p></td>
 <td><p>Resets CANopen Device the Proxy Device Node manages.</p></td>
 </tr>
-<tr class="row-odd"><td><p>~/sdo_read</p></td>
+<tr class="row-odd"><td><p>~/nmt_start_node</p></td>
+<td><p>Trigger</p></td>
+<td><p>Sends NMT start to the CANopen Device the Proxy Device Node manages.</p></td>
+</tr>
+<tr class="row-even"><td><p>~/sdo_read</p></td>
 <td><p>CORead</p></td>
 <td><p>Reads an SDO object from the specified index, subindex and datatype of the remote device.</p></td>
 </tr>
-<tr class="row-even"><td><p>~/sdo_write</p></td>
+<tr class="row-odd"><td><p>~/sdo_write</p></td>
 <td><p>COWrite</p></td>
 <td><p>Writes data to an SDO object on the specified index, subindex and datatype of the remote device.</p></td>
 </tr>
-<tr class="row-odd"><td><p>~/init</p></td>
+<tr class="row-even"><td><p>~/init</p></td>
 <td><p>Trigger</p></td>
 <td><p>Initialises motion controller including referencing</p></td>
 </tr>
-<tr class="row-even"><td><p>~/recover</p></td>
+<tr class="row-odd"><td><p>~/recover</p></td>
 <td><p>Trigger</p></td>
 <td><p>Recovers motion controller</p></td>
 </tr>
-<tr class="row-odd"><td><p>~/halt</p></td>
+<tr class="row-even"><td><p>~/halt</p></td>
 <td><p>Trigger</p></td>
-<td><p>Stops motion controller</p></td>
+<td><p>Quick stop (CiA 402 transition 11 to Quick Stop Active).</p></td>
 </tr>
-<tr class="row-even"><td><p>~/position_mode</p></td>
+<tr class="row-odd"><td><p>~/enable</p></td>
+<td><p>Trigger</p></td>
+<td><p>Switches the drive to Operation Enabled</p></td>
+</tr>
+<tr class="row-even"><td><p>~/disable</p></td>
+<td><p>Trigger</p></td>
+<td><p>Switches the drive to Switched On (drive function disabled)</p></td>
+</tr>
+<tr class="row-odd"><td><p>~/position_mode</p></td>
 <td><p>Trigger</p></td>
 <td><p>Switches to profiled position mode</p></td>
 </tr>
-<tr class="row-odd"><td><p>~/velocity_mode</p></td>
+<tr class="row-even"><td><p>~/velocity_mode</p></td>
 <td><p>Trigger</p></td>
 <td><p>Switches to profiled velocity mode</p></td>
 </tr>
-<tr class="row-even"><td><p>~/torque_mode</p></td>
+<tr class="row-odd"><td><p>~/torque_mode</p></td>
 <td><p>Trigger</p></td>
 <td><p>Switches to profiled torque mode</p></td>
 </tr>
-<tr class="row-odd"><td><p>~/cyclic_position_mode</p></td>
+<tr class="row-even"><td><p>~/cyclic_position_mode</p></td>
 <td><p>Trigger</p></td>
 <td><p>Switches to cyclic position mode</p></td>
 </tr>
-<tr class="row-even"><td><p>~/cyclic_velocity_mode</p></td>
+<tr class="row-odd"><td><p>~/cyclic_velocity_mode</p></td>
 <td><p>Trigger</p></td>
 <td><p>Switches to cyclic velocity mode</p></td>
 </tr>
-<tr class="row-odd"><td><p>~/cyclic_torque_mode</p></td>
+<tr class="row-even"><td><p>~/cyclic_torque_mode</p></td>
 <td><p>Trigger</p></td>
 <td><p>Switches to cyclic torque mode</p></td>
 </tr>
-<tr class="row-even"><td><p>~/interpolated_position_mode</p></td>
+<tr class="row-odd"><td><p>~/interpolated_position_mode</p></td>
 <td><p>Trigger</p></td>
 <td><p>Switches to interpolated position mode, only linear mode with fixed time is supported</p></td>
 </tr>
-<tr class="row-odd"><td><p>~/target</p></td>
-<td><p>CODouble</p></td>
-<td><p>Sets the target value. Only accepted when an operation mode is set.</p></td>
+<tr class="row-even"><td><p>~/target</p></td>
+<td><p>COTargetDouble</p></td>
+<td><p>Sets the target value. Only accepted in Operation Enabled with an operation mode set.</p></td>
 </tr>
 </tbody>
 </table>
@@ -262,11 +274,7 @@ the drive status, operation mode and sending target values to the motion control
 </tr>
 </thead>
 <tbody>
-<tr class="row-even"><td><p>~/target</p></td>
-<td><p>COTargetDouble</p></td>
-<td><p>Sets target value.</p></td>
-</tr>
-<tr class="row-odd"><td><p>~/tpdo</p></td>
+<tr class="row-even"><td><p>~/tpdo</p></td>
 <td><p>COData</p></td>
 <td><p>Writes received data to remote device if the specified object is RPDO mapped on remote device.</p></td>
 </tr>
@@ -291,7 +299,7 @@ the drive status, operation mode and sending target values to the motion control
 <tbody>
 <tr class="row-even"><td><p>polling</p></td>
 <td><p>bool</p></td>
-<td><p>Enables polling of the drive status. Default: true. If false, period will be used to run a ros2 timer as update loop. If true, the update loop will be triggered by the sync signal and directly executed in the canopen realtime loop. This requires all data processed in the update loop to be PDO, otherwise the loop will get stuck. This can speed reduce processor load significantly though.</p></td>
+<td><p>Selects how the update loop is triggered. Default: true. If true, a ros2 timer runs the update loop every period. If false, the update loop is triggered by the sync signal and directly executed in the canopen realtime loop; period is not used. This requires all data processed in the update loop to be PDO, otherwise the loop will get stuck. This can reduce processor load significantly though.</p></td>
 </tr>
 <tr class="row-odd"><td><p>period</p></td>
 <td><p>Milliseconds</p></td>
@@ -305,39 +313,43 @@ the drive status, operation mode and sending target values to the motion control
 <td><p>bool</p></td>
 <td><p>Release the halt bit (controlword bit 8) in Operation Enabled even when no target has been set for the active mode. Workaround for drives that refuse to change the mode of operation while halt is set. Caution: the drive will act on the target value currently stored in its object dictionary. Default: false.</p></td>
 </tr>
-<tr class="row-even"><td><p>scale_pos_to_dev</p></td>
+<tr class="row-even"><td><p>supported_drive_modes</p></td>
+<td><p>uint32</p></td>
+<td><p>Overrides the supported drive modes (object 0x6502) instead of reading them from the device. Use this for drives that do not answer SDO requests for 0x6502 or report incorrect values. Uses the 0x6502 bitmask format, e.g. 0x25 for profiled position, profiled velocity and homing. Applies to all channels. Default: read from device.</p></td>
+</tr>
+<tr class="row-odd"><td><p>scale_pos_to_dev</p></td>
 <td><p>double</p></td>
 <td><p>Scaling factor to convert from SI units to device units for position.</p></td>
 </tr>
-<tr class="row-odd"><td><p>offset_pos_to_dev</p></td>
+<tr class="row-even"><td><p>offset_pos_to_dev</p></td>
 <td><p>double</p></td>
 <td><p>Offset in device units added to scaled position commands sent to the device.</p></td>
 </tr>
-<tr class="row-even"><td><p>scale_vel_to_dev</p></td>
+<tr class="row-odd"><td><p>scale_vel_to_dev</p></td>
 <td><p>double</p></td>
 <td><p>Scaling factor to convert from SI units to device units for velocity.</p></td>
 </tr>
-<tr class="row-odd"><td><p>scale_pos_from_dev</p></td>
+<tr class="row-even"><td><p>scale_pos_from_dev</p></td>
 <td><p>double</p></td>
 <td><p>Scaling factor to convert from device units to SI units for position.</p></td>
 </tr>
-<tr class="row-even"><td><p>offset_pos_from_dev</p></td>
+<tr class="row-odd"><td><p>offset_pos_from_dev</p></td>
 <td><p>double</p></td>
 <td><p>Offset in SI units to added to scaled position reports from the device.</p></td>
 </tr>
-<tr class="row-odd"><td><p>scale_vel_from_dev</p></td>
+<tr class="row-even"><td><p>scale_vel_from_dev</p></td>
 <td><p>double</p></td>
 <td><p>Scaling factor to convert from device units to SI units for velocity.</p></td>
 </tr>
-<tr class="row-even"><td><p>position_mode</p></td>
+<tr class="row-odd"><td><p>position_mode</p></td>
 <td><p>int</p></td>
 <td><p>The drives operation mode to use for the position interface</p></td>
 </tr>
-<tr class="row-odd"><td><p>velocity_mode</p></td>
+<tr class="row-even"><td><p>velocity_mode</p></td>
 <td><p>int</p></td>
 <td><p>The drives operation mode to use for the velocity interface</p></td>
 </tr>
-<tr class="row-even"><td><p>torque_mode</p></td>
+<tr class="row-odd"><td><p>torque_mode</p></td>
 <td><p>int</p></td>
 <td><p>The drives operation mode to use for the torque interface</p></td>
 </tr>
