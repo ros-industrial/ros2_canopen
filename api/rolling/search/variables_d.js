@@ -22,5 +22,6 @@ var searchData=
   ['sigset_5f_19',['sigset_',['../classros2__canopen_1_1node__interfaces_1_1NodeCanopenMaster.html#ae99d72cd6ee93ccaa833787211f842c1',1,'ros2_canopen::node_interfaces::NodeCanopenMaster']]],
   ['spinner_5f_20',['spinner_',['../classros2__canopen_1_1node__interfaces_1_1NodeCanopenMaster.html#ae812258a44931fb7f03b1ac8db966db4',1,'ros2_canopen::node_interfaces::NodeCanopenMaster']]],
   ['subindex_5f_21',['subindex_',['../structros2__canopen_1_1COData.html#a4c0f0155b543c8458581033300cdf0d9',1,'ros2_canopen::COData']]],
-  ['switching_5fstate_5f_22',['switching_state_',['../classros2__canopen_1_1node__interfaces_1_1NodeCanopen402Driver.html#ac508a7fa8b6cb0bb6e42d56230a52c1f',1,'ros2_canopen::node_interfaces::NodeCanopen402Driver']]]
+  ['supported_5fdrive_5fmodes_5f_22',['supported_drive_modes_',['../classros2__canopen_1_1node__interfaces_1_1NodeCanopen402Driver.html#a4c81d4d1765afb5a6e0c89c2afbb56ae',1,'ros2_canopen::node_interfaces::NodeCanopen402Driver']]],
+  ['switching_5fstate_5f_23',['switching_state_',['../classros2__canopen_1_1node__interfaces_1_1NodeCanopen402Driver.html#ac508a7fa8b6cb0bb6e42d56230a52c1f',1,'ros2_canopen::node_interfaces::NodeCanopen402Driver']]]
 ];
