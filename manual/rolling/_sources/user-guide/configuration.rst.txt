@@ -112,7 +112,7 @@ but come from the lely core library. Below you find a list of possible configura
   reset_all_nodes;	Specifies whether all slaves shall be reset in case of an error event on a mandatory slave (default: false, see bit 4 in object 1F80).
   stop_all_nodes;	Specifies whether all slaves shall be stopped in case of an error event on a mandatory slave (default: false, see bit 6 in object 1F80).
   boot_time;	The timeout for booting mandatory slaves in ms (default: 0, see object 1F89).
-  boot_timeout;	The timeout for booting all slaves in ms (default: 2000ms).
+  boot_timeout;	The SDO timeout in ms for each request of the master while it boots and checks a slave (default: 2000ms). The time to wait for mandatory slaves is boot_time.
 
 Device Section
 --------------
@@ -135,7 +135,6 @@ device.
   driver; The fully qualified class name of the driver to use.
   package; The ros2 package name in which the driver class can be found.
   namespace; The namespace in which the driver will be created (default: "/").
-  enable_lazy_load; A flag that states whether the driver is loaded on start-up.
   dcf;	The filename of the EDS/DCF describing the slave (mandatory).
   dcf_path;	The directory in which the generated .bin file will be available at runtime (default: see options section).
   node_id;	The node-ID (default: 255, can be omitted if specified in the DCF).
@@ -155,6 +154,7 @@ device.
   configuration_file;	The name of the file containing the configuration (default: "<dcf_path>/<name>.bin" (where <name> is the section name), see object 1F22).
   restore_configuration;	The sub-index of object 1011 to be used when restoring the configuration (default: 0x00).
   sdo_timeout_ms; The timeout to use for SDO reads/writes to this device. (default: 20ms)
+  boot_timeout_ms; The time in ms the driver waits for the master to report that this device booted, per attempt. The driver tries 3 times and resets the node between attempts (default: 1000ms).
   sdo;	Additional SDO requests to be sent during configuration (see below).
 
 
