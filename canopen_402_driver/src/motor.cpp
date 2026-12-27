@@ -54,10 +54,11 @@ bool Motor402::isModeSupportedByDevice(uint16_t mode)
   int64_t supported_modes = supported_drive_modes_.load();
   if (supported_modes < 0)
   {
-    // Falls back to the EDS default value when the device doesn't answer the SDO upload.
+    // Not cached: universal_get_value silently falls back to the EDS value when the SDO upload
+    // fails, and that value may differ from the drive's. Drives that never answer can set
+    // supported_drive_modes in the bus config instead.
     supported_modes =
       driver->universal_get_value<uint32_t>(get_channel_index(supported_drive_modes_index), 0x0);
-    supported_drive_modes_.store(supported_modes);
   }
   return supported_modes & (1u << (mode - 1));
 }

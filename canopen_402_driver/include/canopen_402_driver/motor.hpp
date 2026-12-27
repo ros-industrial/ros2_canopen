@@ -317,8 +317,7 @@ private:
   const uint16_t op_mode_display_index = 0x6061;
   const uint16_t op_mode_index = 0x6060;
   const uint16_t supported_drive_modes_index = 0x6502;
-  // -1 until read from the device (or overridden); then the 0x6502 bitmask. Cached so that
-  // mode switches don't repeat a blocking SDO upload on drives that never answer it.
+  // 0x6502 bitmask from the bus config override, or -1 to read it from the device.
   std::atomic<int64_t> supported_drive_modes_{-1};
 
   // Diagnostic components
