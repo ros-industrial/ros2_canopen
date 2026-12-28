@@ -257,6 +257,9 @@ struct DriveBridge : ros2_canopen::LelyDriverBridge
     dictionary_->setVal<int32_t>(0x606C, 0, velocity);
   }
 
+  // As with a drive that has 0x606C in no TPDO: Motor402 reads it by SDO.
+  void unmap_velocity() { pdo_map_->erase(0x606C); }
+
   // As with an EDS without 0x606C: every read of it fails.
   void remove_velocity()
   {
@@ -288,7 +291,8 @@ struct TestMode : ros2_canopen::Mode
 };
 
 // Motor402 on a master with a virtual CAN bus; the test plays the drive with drive_reacts().
-// A Lely slave on the same bus answers SDO uploads of the statusword; it never sends its PDOs.
+// A Lely slave on the same bus answers SDO uploads of the statusword and the velocity; it never
+// sends its PDOs.
 class Motor402Drive : public ::testing::Test
 {
 protected:
@@ -313,6 +317,9 @@ protected:
   uint16_t previous_cw_ = 0;
   uint16_t sw_flags_ = 0;                // extra statusword bits, e.g. target reached
   std::atomic<uint16_t> statusword_{0};  // 0x6041 by SDO
+  std::atomic<int32_t> velocity_{0};     // 0x606C by SDO
+  std::atomic<bool> abort_velocity_{false};
+  std::atomic<int> velocity_reads_{0};  // SDO uploads of 0x606C, aborted ones too
 
   void SetUp() override
   {
@@ -327,6 +334,15 @@ protected:
       {
         sw = statusword_;
         return std::error_code();
+      });
+    drive_->OnRead<int32_t>(
+      0x606C, 0,
+      [this](uint16_t, uint8_t, int32_t & velocity)
+      {
+        velocity = velocity_;
+        const bool aborted = abort_velocity_;
+        ++velocity_reads_;
+        return aborted ? make_error_code(lely::canopen::SdoErrc::DATA_DEV) : std::error_code();
       });
     drive_->Reset();
     loop_thread_ = std::thread(
@@ -525,6 +541,81 @@ TEST_P(DisableWhileBraking, SwitchesVoltageOffAtZeroVelocity)
 
 INSTANTIATE_TEST_SUITE_P(KeepsTargetReached, DisableWhileBraking, ::testing::Bool());
 
+// The same with a velocity that is read by SDO.
+class DisableReadsVelocityBySdo : public Motor402Drive
+{
+protected:
+  std::future<bool> result_;
+
+  // After a failed assertion disable can still run, and it uses motor_.
+  void TearDown() override
+  {
+    if (result_.valid()) result_.wait();
+    Motor402Drive::TearDown();
+  }
+
+  // Starts disable in a quick stop from constant speed; the drive keeps target reached set.
+  void start_disable()
+  {
+    ASSERT_TRUE(run([this] { return motor_->handleInit(); }));
+    bridge_->unmap_velocity();
+    velocity_ = 1000;
+    ASSERT_TRUE(motor_->handleHalt());
+    sw_flags_ = 1 << S::SW_Target_reached;
+    cycle();
+    ASSERT_EQ(state_, S::Quick_Stop_Active);
+    result_ = std::async(std::launch::async, [this] { return motor_->handleDisable(); });
+  }
+
+  // Disable goes on waiting with what the drive answers now. The first read may still have the
+  // answer from before, the second has the new one, the third shows that disable did not end.
+  void expect_waiting()
+  {
+    const int reads = velocity_reads_ + 3;
+    while (velocity_reads_ < reads)
+    {
+      ASSERT_NE(result_.wait_for(std::chrono::milliseconds(1)), std::future_status::ready)
+        << "disable ended, voltage " << (state_ == S::Quick_Stop_Active ? "on" : "off");
+      cycle();
+      ASSERT_EQ(state_, S::Quick_Stop_Active) << "voltage off while the drive brakes";
+    }
+  }
+
+  void expect_voltage_off()
+  {
+    while (result_.wait_for(std::chrono::milliseconds(1)) != std::future_status::ready) cycle();
+    EXPECT_TRUE(result_.get());
+    EXPECT_EQ(state_, S::Switch_On_Disabled);
+  }
+};
+
+TEST_F(DisableReadsVelocityBySdo, SwitchesVoltageOffAtZeroVelocity)
+{
+  ASSERT_NO_FATAL_FAILURE(start_disable());
+  for (int32_t velocity : {1000, 500, 1})
+  {
+    SCOPED_TRACE(velocity);
+    velocity_ = velocity;
+    ASSERT_NO_FATAL_FAILURE(expect_waiting());
+  }
+  velocity_ = 0;
+  expect_voltage_off();
+}
+
+// An aborted read is no standstill, also when the local copy of 0x606C is 0.
+TEST_F(DisableReadsVelocityBySdo, WaitsWhileTheReadIsAborted)
+{
+  ASSERT_NO_FATAL_FAILURE(start_disable());
+  ASSERT_NO_FATAL_FAILURE(expect_waiting());
+  abort_velocity_ = true;
+  ASSERT_NO_FATAL_FAILURE(expect_waiting());
+  bridge_->set_velocity(0);
+  ASSERT_NO_FATAL_FAILURE(expect_waiting());
+  velocity_ = 0;
+  abort_velocity_ = false;
+  expect_voltage_off();
+}
+
 // The velocity of a held axis is noisy (the parameter): around zero without ever showing it, or
 // on one side with a zero now and then. Each value lasts for several polls of the driver.
 class DisableAtNoisyStandstill : public Motor402Drive,
@@ -564,8 +655,16 @@ TEST_F(Motor402Drive, DisableWaitsWhileTheAxisCreeps)
   ASSERT_TRUE(motor_->handleHalt());
   cycle();
   ASSERT_EQ(state_, S::Quick_Stop_Active);
-  auto result = std::async(std::launch::async, [this] { return motor_->handleDisable(); });
-  std::this_thread::sleep_for(std::chrono::milliseconds(50));
+  std::promise<void> started;
+  auto result = std::async(
+    std::launch::async,
+    [&]
+    {
+      started.set_value();
+      return motor_->handleDisable();
+    });
+  started.get_future().wait();
+  std::this_thread::sleep_for(std::chrono::milliseconds(50));  // for the first read, still 0
   bridge_->set_velocity(-3);
   sw_flags_ = 1 << S::SW_Target_reached;
   for (int i = 0; i < 20; ++i)
