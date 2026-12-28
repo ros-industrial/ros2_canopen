@@ -91,6 +91,14 @@ protected:
     return false;
   }
 
+  // The whole message, because it has to name the file in which the entry is missing.
+  std::string driver_error(const std::string & device_name)
+  {
+    return "Cannot read a valid 'driver' entry for device '" + device_name +
+           "' of joint 'joint_1' in bus config '" +
+           params_.hardware_info.hardware_parameters["bus_config"] + "'.";
+  }
+
   hardware_interface::HardwareComponentInterfaceParams params_;
   canopen_ros2_control::RobotSystem robot_system_;
 };
@@ -144,22 +152,19 @@ TEST_F(TestRobotSystemInit, on_init_fails_with_unknown_device_name)
 {
   add_joint("joint_1", "unknown_device");
   EXPECT_EQ(robot_system_.on_init(params_), CallbackReturn::ERROR);
-  EXPECT_TRUE(logged_error(
-    "Cannot read a valid 'driver' entry for device 'unknown_device' of joint 'joint_1'"));
+  EXPECT_TRUE(logged_error(driver_error("unknown_device")));
 }
 
 TEST_F(TestRobotSystemInit, on_init_fails_without_driver_entry)
 {
   add_joint("joint_1", "no_driver_device");
   EXPECT_EQ(robot_system_.on_init(params_), CallbackReturn::ERROR);
-  EXPECT_TRUE(logged_error(
-    "Cannot read a valid 'driver' entry for device 'no_driver_device' of joint 'joint_1'"));
+  EXPECT_TRUE(logged_error(driver_error("no_driver_device")));
 }
 
 TEST_F(TestRobotSystemInit, on_init_fails_with_invalid_driver_entry)
 {
   add_joint("joint_1", "sequence_driver_device");
   EXPECT_EQ(robot_system_.on_init(params_), CallbackReturn::ERROR);
-  EXPECT_TRUE(logged_error(
-    "Cannot read a valid 'driver' entry for device 'sequence_driver_device' of joint 'joint_1'"));
+  EXPECT_TRUE(logged_error(driver_error("sequence_driver_device")));
 }
