@@ -8,6 +8,9 @@ controller_manager:
     cia402_device_1_controller:
       type: canopen_ros2_controllers/Cia402DeviceController
 
+    emcy_broadcaster:
+      type: joint_state_broadcaster/JointStateBroadcaster
+
     joint_trajectory_controller:
       type: joint_trajectory_controller/JointTrajectoryController
 
@@ -40,3 +43,15 @@ joint_trajectory_controller:
       stopped_velocity_tolerance: 0.2
       goal_time: 0.0
       node_1: { trajectory: 0.2, goal: 0.1 }
+
+# publishes emcy/* as a JointState for test_cia402_system: joint_state_broadcaster has no
+# /dynamic_joint_states on lyrical and rolling
+emcy_broadcaster:
+  ros__parameters:
+    use_local_topics: true
+    joints: [node_1]
+    interfaces: [emcy/error_code, emcy/error_register, emcy/manufacturer_error_code5]
+    map_interface_to_joint_state:
+      position: emcy/error_code
+      velocity: emcy/error_register
+      effort: emcy/manufacturer_error_code5

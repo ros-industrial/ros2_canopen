@@ -25,10 +25,11 @@ import pytest
 from ament_index_python import get_package_share_directory
 from canopen_interfaces.msg import COData
 from canopen_utils.launch_test_node import LaunchTestCase
-from control_msgs.msg import DynamicJointState
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch_ros.actions import Node
+from sensor_msgs.msg import JointState
 from std_msgs.msg import Float64MultiArray
 from std_srvs.srv import Trigger
 
@@ -46,10 +47,21 @@ def generate_test_description():
             )
         )
     )
+    config = os.path.join(
+        get_package_share_directory("canopen_tests"),
+        "config",
+        "cia402_system",
+        "ros2_controllers.yaml",
+    )
+    emcy_spawner = Node(
+        package="controller_manager",
+        executable="spawner",
+        arguments=["emcy_broadcaster", "--param-file", config],
+    )
     ready_to_test = launch.actions.TimerAction(
         period=5.0, actions=[launch_testing.actions.ReadyToTest()]
     )
-    return LaunchDescription([launch_desc, ready_to_test]), {}
+    return LaunchDescription([launch_desc, emcy_spawner, ready_to_test]), {}
 
 
 # test methods run in name order and build on each other
@@ -75,20 +87,20 @@ class TestCia402System(LaunchTestCase):
         self.assertIsNotNone(position, f"{JOINT} did not reach {target}")
 
     def send_emcy(self, frame, expected):
-        """Send frame as EMCY from the slave until JOINT's emcy/* states show expected."""
+        """Send frame as EMCY from the slave until JOINT's emcy/* states show expected.
+
+        expected is [error_code, error_register, manufacturer_error_code5], which the
+        emcy_broadcaster publishes as position, velocity and effort.
+        """
 
         def matches(msg):
-            if JOINT not in msg.joint_names:
-                return False
-            values = msg.interface_values[msg.joint_names.index(JOINT)]
-            states = dict(zip(values.interface_names, values.values))
-            return all(states.get(f"emcy/{k}") == v for k, v in expected.items())
+            return [msg.position[0], msg.velocity[0], msg.effort[0]] == expected
 
         with socket.socket(socket.PF_CAN, socket.SOCK_RAW, socket.CAN_RAW) as can:
             can.bind(("vcan0",))
             msg = self.node.wait_for_message(
-                "/dynamic_joint_states",
-                DynamicJointState,
+                "/emcy_broadcaster/joint_states",
+                JointState,
                 matches,
                 timeout=10.0,
                 on_tick=lambda: can.send(struct.pack("=IB3x8s", EMCY_COB_ID, 8, frame)),
@@ -136,18 +148,10 @@ class TestCia402System(LaunchTestCase):
         # error code 0x8611, error register 0x81, manufacturer-specific bytes 1 to 5
         self.send_emcy(
             bytes([0x11, 0x86, 0x81, 1, 2, 3, 4, 5]),
-            {
-                "error_code": 0x8611,
-                "error_register": 0x81,
-                "manufacturer_error_code1": 1,
-                "manufacturer_error_code2": 2,
-                "manufacturer_error_code3": 3,
-                "manufacturer_error_code4": 4,
-                "manufacturer_error_code5": 5,
-            },
+            [0x8611, 0x81, 5],
         )
         # error reset
-        self.send_emcy(bytes(8), {"error_code": 0, "error_register": 0})
+        self.send_emcy(bytes(8), [0, 0, 0])
 
     def test_8_nmt_start_node(self):
         # At the end: without the feedback the service never answers and blocks its controller.
