@@ -14,21 +14,24 @@
 
 import os
 import sys
+import threading
+import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))  # noqa
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "..", "launch"))  # noqa
 
 import launch
 import launch.actions
-import launch.events
+import launch.logging
 from launch.substitutions import LaunchConfiguration, PythonExpression, TextSubstitution
 from launch.actions import DeclareLaunchArgument
 
 import launch_ros
-import launch_ros.events
-import launch_ros.events.lifecycle
+from launch_ros.ros_adapters import get_ros_node
 
-import lifecycle_msgs.msg
+from lifecycle_msgs.msg import Transition
+from lifecycle_msgs.srv import ChangeState
+from rclpy.exceptions import InvalidHandle
 
 
 def generate_launch_description():
@@ -74,36 +77,44 @@ def generate_launch_description():
             }
         ],
     )
-    slave_inactive_state_handler = launch.actions.RegisterEventHandler(
-        launch_ros.event_handlers.OnStateTransition(
-            target_lifecycle_node=slave_node,
-            goal_state="inactive",
-            handle_once=True,
-            entities=[
-                launch.actions.LogInfo(
-                    msg="node 'basic_slave_node' reached the 'inactive' state, 'activating'."
-                ),
-                launch.actions.EmitEvent(
-                    event=launch_ros.events.lifecycle.ChangeState(
-                        lifecycle_node_matcher=launch.events.matches_action(slave_node),
-                        transition_id=lifecycle_msgs.msg.Transition.TRANSITION_ACTIVATE,
-                    )
-                ),
-            ],
-        ),
-    )
-    slave_configure = launch.actions.EmitEvent(
-        event=launch_ros.events.lifecycle.ChangeState(
-            lifecycle_node_matcher=launch.events.matches_action(slave_node),
-            transition_id=lifecycle_msgs.msg.Transition.TRANSITION_CONFIGURE,
+
+    def start_slave(context):
+        # Request both transitions in a row. Activating on the node's "inactive" event would lose
+        # the activation when launch is not connected to the event topic yet (ros2/rcl#1166).
+        client = get_ros_node(context).create_client(
+            ChangeState, slave_node.node_name + "/change_state"
         )
-    )
+
+        def change_states():
+            try:
+                while not client.wait_for_service(timeout_sec=0.25):
+                    if context.is_shutdown:
+                        return
+                for transition_id in (
+                    Transition.TRANSITION_CONFIGURE,
+                    Transition.TRANSITION_ACTIVATE,
+                ):
+                    request = ChangeState.Request(transition=Transition(id=transition_id))
+                    future = client.call_async(request)
+                    while not future.done():
+                        if context.is_shutdown:
+                            return
+                        time.sleep(0.05)
+                    if not future.result().success:
+                        launch.logging.get_logger("launch.user").error(
+                            f"{client.srv_name}: transition {transition_id} failed"
+                        )
+                        return
+            except InvalidHandle:  # launch destroyed its node during shutdown
+                pass
+
+        threading.Thread(target=change_states, daemon=True).start()
+
     ld = launch.LaunchDescription()
     ld.add_action(node_id_arg)
     ld.add_action(slave_config_arg)
     ld.add_action(can_interface_name_arg)
     ld.add_action(node_name_arg)
-    ld.add_action(slave_inactive_state_handler)
     ld.add_action(slave_node)
-    ld.add_action(slave_configure)
+    ld.add_action(launch.actions.OpaqueFunction(function=start_slave))
     return ld
