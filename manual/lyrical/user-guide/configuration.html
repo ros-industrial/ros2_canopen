@@ -162,14 +162,14 @@ overwritten and which drivers should be used to control the devices.</p>
 <span class="w">  </span><span class="p p-Indicator">[</span><span class="nv">configuration item</span><span class="p p-Indicator">]:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">value</span><span class="p p-Indicator">]</span>
 <span class="w">  </span><span class="p p-Indicator">[</span><span class="nv">...</span><span class="p p-Indicator">]</span>
 
-<span class="nt">defaults</span><span class="p">:</span><span class="w"> </span><span class="c1"># Defaults that apply to all slave nodes</span>
+<span class="nt">defaults</span><span class="p">:</span><span class="w"> </span><span class="c1"># Values for every slave node; a node&#39;s own entry replaces the whole default entry</span>
 <span class="w">  </span><span class="p p-Indicator">[</span><span class="nv">configuration item</span><span class="p p-Indicator">]:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">value</span><span class="p p-Indicator">]</span>
 <span class="w">  </span><span class="p p-Indicator">[]</span>
 
 <span class="nt">nodes</span><span class="p">:</span><span class="w"> </span><span class="c1"># Configurations for all slave nodes</span>
-<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">device_name</span><span class="p p-Indicator">]:</span>
-<span class="w">      </span><span class="p p-Indicator">[</span><span class="nv">configuration item</span><span class="p p-Indicator">]:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">value</span><span class="p p-Indicator">]</span>
-<span class="w">      </span><span class="p p-Indicator">[</span><span class="nv">...</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="p p-Indicator">[</span><span class="nv">device_name</span><span class="p p-Indicator">]:</span>
+<span class="w">    </span><span class="p p-Indicator">[</span><span class="nv">configuration item</span><span class="p p-Indicator">]:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">value</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="p p-Indicator">[</span><span class="nv">...</span><span class="p p-Indicator">]</span>
 </pre></div>
 </div>
 </section>
