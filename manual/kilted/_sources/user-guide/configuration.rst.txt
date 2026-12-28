@@ -52,14 +52,14 @@ The YAML configuration file has the following sections:
     [configuration item]: [value]
     [...]
 
-  defaults: # Defaults that apply to all slave nodes
+  defaults: # Values for every slave node; a node's own entry replaces the whole default entry
     [configuration item]: [value]
     []
 
   nodes: # Configurations for all slave nodes
-    - [device_name]:
-        [configuration item]: [value]
-        [...]
+    [device_name]:
+      [configuration item]: [value]
+      [...]
 
 
 Options Section
