@@ -70,4 +70,13 @@
         <limit lower="${-2*pi}" upper="${2*pi}" effort="10.0" velocity="0.5"/>
     </joint>
 
+    <link name="$(arg prefix)node_1_axis_2_link"/>
+    <joint name="$(arg prefix)node_1_axis_2" type="revolute">
+        <parent link="$(arg prefix)base_link" />
+        <child link="$(arg prefix)node_1_axis_2_link" />
+        <origin xyz="0 0.5 0" rpy="0 0 0" />
+        <axis xyz="0 0 1" />
+        <limit lower="${-2*pi}" upper="${2*pi}" effort="10.0" velocity="0.5"/>
+    </joint>
+
 </robot>

@@ -61,6 +61,8 @@ void Cia402System::initDeviceContainer()
   for (auto it = drivers.begin(); it != drivers.end(); it++)
   {
     auto driver = std::static_pointer_cast<ros2_canopen::Cia402Driver>(it->second);
+    // create the node data here, so the callbacks below never insert while read()/write() iterate
+    canopen_data_[it->first];
 
     auto nmt_state_cb = [&](canopen::NmtState nmt_state, uint8_t id)
     { canopen_data_[id].nmt_state.set_state(nmt_state); };
@@ -68,9 +70,16 @@ void Cia402System::initDeviceContainer()
     driver->register_nmt_state_cb(nmt_state_cb);
 
     auto rpdo_cb = [&](ros2_canopen::COData data, uint8_t id)
-    { canopen_data_[id].rpdo_data.set_data(data); };
+    {
+      canopen_data_[id].rpdo_data.set_data(data);
+      canopen_data_[id].rpdo_data.prepare_data();
+    };
     // register callback
     driver->register_rpdo_cb(rpdo_cb);
+
+    auto emcy_cb = [&](ros2_canopen::COEmcy data, uint8_t id) { on_emcy(data, id); };
+    // register callback
+    driver->register_emcy_cb(emcy_cb);
 
     RCLCPP_INFO(
       kLogger, "\nRegistered driver:\n    name: '%s'\n    node_id: '0x%X'",
@@ -217,6 +226,11 @@ std::vector<InterfaceBinding> Cia402System::export_command_bindings()
     command_interfaces.emplace_back(
       info_.joints[i].name, "interpolated_position_mode_fbk",
       &motor_data_[motor_key].interpolated_position_mode.resp);
+    // set profiled torque mode
+    command_interfaces.emplace_back(
+      info_.joints[i].name, "torque_mode_cmd", &motor_data_[motor_key].torque_mode.ons_cmd);
+    command_interfaces.emplace_back(
+      info_.joints[i].name, "torque_mode_fbk", &motor_data_[motor_key].torque_mode.resp);
   }
 
   return command_interfaces;
@@ -290,8 +304,14 @@ hardware_interface::return_type Cia402System::write(
     // tpdo data one shot mechanism
     if (it->second.tpdo_data.write_command())
     {
-      it->second.tpdo_data.prepare_data();
-      motion_controller_driver->tpdo_transmit(it->second.tpdo_data.original_data);
+      if (it->second.tpdo_data.prepare_data())
+      {
+        motion_controller_driver->tpdo_transmit(it->second.tpdo_data.original_data);
+      }
+      else
+      {
+        RCLCPP_ERROR(kLogger, "NodeID 0x%X: TPDO command out of range, not sent", it->first);
+      }
     }
   }
 
@@ -321,6 +341,7 @@ hardware_interface::return_type Cia402System::write(
     switch (mode)
     {
       case MotorBase::No_Mode:
+      case MotorBase::Homing:  // no cyclic target while homing
         break;
       case MotorBase::Profiled_Position:
       case MotorBase::Cyclic_Synchronous_Position:
@@ -332,10 +353,11 @@ hardware_interface::return_type Cia402System::write(
         motion_controller_driver->set_target(motor_data_[it->first].target.velocity_value, channel);
         break;
       case MotorBase::Profiled_Torque:
+      case MotorBase::Cyclic_Synchronous_Torque:
         motion_controller_driver->set_target(motor_data_[it->first].target.torque_value, channel);
         break;
       default:
-        RCLCPP_INFO(kLogger, "Mode %u not supported", mode);
+        RCLCPP_WARN_ONCE(kLogger, "Mode %u has no target interface", mode);
     }
   }
 
