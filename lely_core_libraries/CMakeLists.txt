@@ -19,6 +19,8 @@ ExternalProject_Add(upstr_lely_core_libraries    # Name for custom target
   #PATCH step apply patch to fix dcf-tools install and C23/GCC14 compat
   PATCH_COMMAND git reset --hard
   COMMAND git apply --whitespace=fix --reject ${CMAKE_CURRENT_SOURCE_DIR}/patches/0001-Fix-dcf-tools.patch
+  # Crash when the NMT master is destroyed or reset during the boot of a node
+  COMMAND git apply --whitespace=fix --reject ${CMAKE_CURRENT_SOURCE_DIR}/patches/0004-Fix-destroy-with-open-boot.patch
   # Awaiting upstream fix https://gitlab.com/lely_industries/lely-core/-/merge_requests/149
   COMMAND git apply --whitespace=fix --reject ${CMAKE_CURRENT_SOURCE_DIR}/patches/0002-Allow-base16-values-for-SupportedObjects.patch
   COMMAND git apply --whitespace=fix --reject ${CMAKE_CURRENT_SOURCE_DIR}/patches/0002-Fix-C23-compat.patch
