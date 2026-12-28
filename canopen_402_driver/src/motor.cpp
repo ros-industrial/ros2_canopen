@@ -47,12 +47,20 @@ uint16_t Motor402::getMode()
 
 bool Motor402::isModeSupportedByDevice(uint16_t mode)
 {
-  uint32_t supported_modes =
-    driver->universal_get_value<uint32_t>(get_channel_index(supported_drive_modes_index), 0x0);
-  bool supported = supported_modes & (1 << (mode - 1));
-  bool below_max = mode <= 32;
-  bool above_min = mode > 0;
-  return below_max && above_min && supported;
+  if (mode == 0 || mode > 32)
+  {
+    return false;
+  }
+  int64_t supported_modes = supported_drive_modes_.load();
+  if (supported_modes < 0)
+  {
+    // Not cached: universal_get_value silently falls back to the EDS value when the SDO upload
+    // fails, and that value may differ from the drive's. Drives that never answer can set
+    // supported_drive_modes in the bus config instead.
+    supported_modes =
+      driver->universal_get_value<uint32_t>(get_channel_index(supported_drive_modes_index), 0x0);
+  }
+  return supported_modes & (1u << (mode - 1));
 }
 void Motor402::registerMode(uint16_t id, const ModeSharedPtr & m)
 {
@@ -273,7 +281,7 @@ void Motor402::handleWrite()
     {
       cwa = 0;
     }
-    if (okay)
+    if (okay || release_halt_without_target_)
     {
       control_word_ &= ~(1 << Command402::CW_Halt);
     }

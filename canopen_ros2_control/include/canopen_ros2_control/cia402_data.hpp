@@ -148,23 +148,19 @@ struct Cia402Data
     return true;
   }
 
-  void export_state_interface(std::vector<hardware_interface::StateInterface> & state_interfaces)
+  void export_state_interface(std::vector<InterfaceBinding> & state_interfaces)
   {
     // actual position
-    state_interfaces.emplace_back(hardware_interface::StateInterface(
-      joint_name, hardware_interface::HW_IF_POSITION, &actual_position));
+    state_interfaces.emplace_back(joint_name, hardware_interface::HW_IF_POSITION, &actual_position);
 
     // actual speed
-    state_interfaces.emplace_back(hardware_interface::StateInterface(
-      joint_name, hardware_interface::HW_IF_VELOCITY, &actual_velocity));
+    state_interfaces.emplace_back(joint_name, hardware_interface::HW_IF_VELOCITY, &actual_velocity);
 
     // actual effort
-    state_interfaces.emplace_back(hardware_interface::StateInterface(
-      joint_name, hardware_interface::HW_IF_EFFORT, &actual_effort));
+    state_interfaces.emplace_back(joint_name, hardware_interface::HW_IF_EFFORT, &actual_effort);
   }
 
-  void export_command_interface(
-    std::vector<hardware_interface::CommandInterface> & command_interfaces)
+  void export_command_interface(std::vector<InterfaceBinding> & command_interfaces)
   {
     if (
       command_interface_to_operation_mode.find(joint_name + "/" + "position") !=
@@ -207,6 +203,7 @@ struct Cia402Data
     switch (mode)
     {
       case MotorBase::No_Mode:
+      case MotorBase::Homing:  // no cyclic target while homing
         break;
       case MotorBase::Profiled_Position:
       case MotorBase::Cyclic_Synchronous_Position:
@@ -222,7 +219,8 @@ struct Cia402Data
         driver->set_target(target_torque, channel);
         break;
       default:
-        RCLCPP_INFO(rclcpp::get_logger("robot_system_interface"), "Mode not supported");
+        RCLCPP_WARN_ONCE(
+          rclcpp::get_logger("robot_system_interface"), "Mode %u has no target interface", mode);
     }
   }
 
@@ -233,6 +231,7 @@ struct Cia402Data
       RCLCPP_ERROR(
         rclcpp::get_logger(joint_name),
         "Trying to start multiple command interfaces at once for joint '%s'", joint_name.c_str());
+      interfaces_to_start.clear();  // a rejected request must not block the next one
       return false;
     }
     if (interfaces_to_start.size() == 0)

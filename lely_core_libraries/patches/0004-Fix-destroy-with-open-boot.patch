@@ -1,0 +1,63 @@
+From 0000000000000000000000000000000000000004 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Jeldrik=20Schr=C3=B6er?= <jeldrik@jschroeer.de>
+Date: Sun, 27 Dec 2026 00:00:00 +0000
+Subject: [PATCH] Fix destroying the NMT service during a boot slave process
+
+co_nmt_slaves_fini() destroys the 'boot slave' and 'update configuration'
+services. If one of them has an SDO request open, this aborts the request,
+and the service reports its end through co_nmt_boot_con() or
+co_nmt_cfg_con(). These destroy the same service again and invoke the
+indication functions of the user, whose data may be gone already.
+
+Clear the pointer to the service before destroying it, and ignore the
+report of a service that is no longer registered.
+---
+ src/co/nmt.c | 13 +++++++++++--
+ 1 file changed, 11 insertions(+), 2 deletions(-)
+
+diff --git a/src/co/nmt.c b/src/co/nmt.c
+index 930e62c..799caaa 100644
+--- a/src/co/nmt.c
++++ b/src/co/nmt.c
+@@ -2303,6 +2303,8 @@ co_nmt_boot_con(co_nmt_t *nmt, co_unsigned8_t id, co_unsigned8_t st, char es)
+ 	// Update the NMT slave state, including the assignment, in case it
+ 	// changed during the 'boot slave' procedure.
+ 	struct co_nmt_slave *slave = &nmt->slaves[id - 1];
++	if (!slave->boot)
++		return;
+ 	slave->assignment = co_dev_get_val_u32(nmt->dev, 0x1f81, id);
+ 	slave->est = st & ~CO_NMT_ST_TOGGLE;
+ 	// If we did not (yet) receive a state but the error control service was
+@@ -2393,6 +2395,8 @@ co_nmt_cfg_con(co_nmt_t *nmt, co_unsigned8_t id, co_unsigned32_t ac)
+ 	assert(id && id <= CO_NUM_NODES);
+ 
+ 	struct co_nmt_slave *slave = &nmt->slaves[id - 1];
++	if (!slave->cfg)
++		return;
+ 	slave->configuring = 0;
+ 	co_nmt_cfg_destroy(slave->cfg);
+ 	slave->cfg = NULL;
+@@ -3854,16 +3858,21 @@ co_nmt_slaves_fini(co_nmt_t *nmt)
+ 		slave->booting = 0;
+ 		slave->booted = 0;
+ 
+-		co_nmt_boot_destroy(slave->boot);
++		// Destroying the service aborts its open SDO request, which ends in
++		// co_nmt_boot_con(). That ignores a slave without a service.
++		co_nmt_boot_t *boot = slave->boot;
+ 		slave->boot = NULL;
++		co_nmt_boot_destroy(boot);
+ #endif
+ 		slave->bootup = 0;
+ 
+ #if !LELY_NO_CO_NMT_CFG
+ 		slave->configuring = 0;
+ 
+-		co_nmt_cfg_destroy(slave->cfg);
++		// The same with co_nmt_cfg_con().
++		co_nmt_cfg_t *cfg = slave->cfg;
+ 		slave->cfg = NULL;
++		co_nmt_cfg_destroy(cfg);
+ 		slave->cfg_con = NULL;
+ 		slave->cfg_data = NULL;
+ #endif

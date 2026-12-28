@@ -270,6 +270,36 @@ public:
     this->diag_collector_ = status;
   }
 
+  /**
+   * @brief Override the supported drive modes (object 0x6502) reported by the device.
+   *
+   * Some drives do not answer SDO uploads of 0x6502 or report a value that does not
+   * match their actual capabilities. When an override is set, the device is not queried
+   * and the given bitmask is used instead. Must be called before the modes are registered.
+   *
+   * @param supported_drive_modes Bitmask in 0x6502 format (bit n set means mode n+1 is supported)
+   */
+  void set_supported_drive_modes(uint32_t supported_drive_modes)
+  {
+    supported_drive_modes_.store(supported_drive_modes);
+  }
+
+  /**
+   * @brief Release CW_Halt in Operation Enabled even if the active mode has no target.
+   *
+   * By default the halt bit stays set until the selected mode has received a target.
+   * Some drives refuse to change their mode of operation while the halt bit is set,
+   * which makes the mode switch time out before a target can ever be sent.
+   * Enabling this works around such drives. Note that the drive will then act on the
+   * target value that is currently stored in its object dictionary.
+   *
+   * @param release_halt true to release the halt bit without a target
+   */
+  void set_release_halt_without_target(bool release_halt)
+  {
+    release_halt_without_target_ = release_halt;
+  }
+
 private:
   virtual bool isModeSupportedByDevice(uint16_t mode);
   void registerMode(uint16_t id, const ModeSharedPtr & m);
@@ -279,11 +309,12 @@ private:
   bool switchMode(uint16_t mode);
   bool switchState(const State402::InternalState & target);
 
-  std::atomic<uint16_t> status_word_;
-  uint16_t control_word_;
+  std::atomic<uint16_t> status_word_{0};
+  // 0 = Disable Voltage: the poll timer sends it before handleInit() sets a command.
+  uint16_t control_word_ = 0;
   std::mutex cw_mutex_;
-  std::atomic<bool> start_fault_reset_;
-  std::atomic<State402::InternalState> target_state_;
+  std::atomic<bool> start_fault_reset_{false};
+  std::atomic<State402::InternalState> target_state_{State402::Unknown};
 
   State402 state_handler_;
 
@@ -293,13 +324,14 @@ private:
   std::unordered_map<uint16_t, AllocFuncType> mode_allocators_;
 
   ModeSharedPtr selected_mode_;
-  uint16_t mode_id_;
+  uint16_t mode_id_ = 0;
   std::condition_variable mode_cond_;
   std::mutex mode_mutex_;
   const State402::InternalState switching_state_;
   const bool monitor_mode_;
   const std::chrono::seconds state_switch_timeout_;
   const int homing_timeout_seconds_;
+  bool release_halt_without_target_ = false;
 
   std::shared_ptr<LelyDriverBridge> driver;
 
@@ -313,9 +345,11 @@ private:
   const uint16_t op_mode_display_index = 0x6061;
   const uint16_t op_mode_index = 0x6060;
   const uint16_t supported_drive_modes_index = 0x6502;
+  // 0x6502 bitmask from the bus config override, or -1 to read it from the device.
+  std::atomic<int64_t> supported_drive_modes_{-1};
 
   // Diagnostic components
-  std::atomic<bool> enable_diagnostics_;
+  std::atomic<bool> enable_diagnostics_{false};
   std::shared_ptr<DiagnosticsCollector> diag_collector_;
 
   // -1 unknown, 0 missing, 1 present

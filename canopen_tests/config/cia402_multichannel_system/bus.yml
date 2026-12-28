@@ -55,7 +55,7 @@ nodes:
         offset_pos_from_dev: 5.0
 
     # Other CIA 402 settings
-    switching_state: 8              # Target state for mode switching (8 = Operation Enable)
+    switching_state: 5              # Target state for mode switching (5 = Operation Enable)
     homing_timeout_seconds: 10      # Timeout for homing operation
 
 

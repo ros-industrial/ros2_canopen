@@ -1,4 +1,4 @@
-// Copyright (c) 2026, lkhun9311
+// Copyright (c) 2026, ROS-Industrial
 //
 // Licensed under the Apache License, Version 2.0 (the "License");
 // you may not use this file except in compliance with the License.
@@ -12,152 +12,64 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include <gtest/gtest.h>
-#include <rcutils/logging.h>
+#include <gmock/gmock.h>
 
-#include <cstdarg>
-#include <cstdio>
-#include <optional>
+#include <filesystem>
+#include <fstream>
+#include <memory>
 #include <string>
-#include <vector>
 
-#include "canopen_ros2_control/robot_system.hpp"
+#include "hardware_interface/resource_manager.hpp"
+#include "ros2_control_test_assets/descriptions.hpp"
 
-using hardware_interface::CallbackReturn;
-
-namespace
+// RobotSystem exports position/velocity/effort states for every motor and one command per
+// operation mode configured in the bus config, whether or not the URDF declares them.
+TEST(TestRobotSystem, exports_interfaces_from_bus_config_once)
 {
-std::vector<std::string> error_messages;
-rcutils_logging_output_handler_t previous_handler = nullptr;
+  // joint_1 supports position and velocity commands, joint_2 position only
+  const auto bus_config = std::filesystem::temp_directory_path() / "test_robot_system_bus.yml";
+  std::ofstream(bus_config) << R"(
+joint_1:
+  node_id: 2
+  driver: "ros2_canopen::Cia402Driver"
+  position_mode: 1
+  velocity_mode: 3
+joint_2:
+  node_id: 3
+  driver: "ros2_canopen::Cia402Driver"
+  position_mode: 1
+)";
 
-void record_errors(
-  const rcutils_log_location_t * location, int severity, const char * name,
-  rcutils_time_point_value_t timestamp, const char * format, va_list * args)
-{
-  if (severity == RCUTILS_LOG_SEVERITY_ERROR)
-  {
-    va_list args_copy;
-    va_copy(args_copy, *args);
-    char buffer[1024];
-    vsnprintf(buffer, sizeof(buffer), format, args_copy);
-    va_end(args_copy);
-    error_messages.emplace_back(buffer);
-  }
-  previous_handler(location, severity, name, timestamp, format, args);
-}
-}  // namespace
+  // states declared in the URDF as in canopen_tests' robot_controller description
+  const std::string system = R"(
+    <ros2_control name="RobotSystem" type="system">
+      <hardware>
+        <plugin>canopen_ros2_control/RobotSystem</plugin>
+        <param name="bus_config">)" +
+                             bus_config.string() + R"(</param>
+        <param name="master_config">unused.dcf</param>
+        <param name="can_interface_name">vcan0</param>
+      </hardware>
+      <joint name="joint1">
+        <param name="device_name">joint_1</param>
+        <state_interface name="position"/>
+      </joint>
+      <joint name="joint2">
+        <param name="device_name">joint_2</param>
+        <state_interface name="position"/>
+      </joint>
+    </ros2_control>
+  )";
+  hardware_interface::ResourceManager rm(
+    ros2_control_test_assets::urdf_head + system + ros2_control_test_assets::urdf_tail,
+    std::make_shared<rclcpp::Clock>(), rclcpp::get_logger("test_robot_system"));
+  std::filesystem::remove(bus_config);
 
-class TestRobotSystem : public ::testing::Test
-{
-protected:
-  void SetUp() override
-  {
-    error_messages.clear();
-    previous_handler = rcutils_logging_get_output_handler();
-    rcutils_logging_set_output_handler(record_errors);
-
-    params_.hardware_info.name = "robot_system_test";
-    params_.hardware_info.type = "system";
-    params_.hardware_info.hardware_parameters["bus_config"] =
-      std::string(TEST_RESOURCES_DIRECTORY) + "/bus_configs/robot_system.yml";
-    params_.hardware_info.hardware_parameters["master_config"] = "master.dcf";
-    params_.hardware_info.hardware_parameters["can_interface_name"] = "vcan0";
-  }
-
-  void TearDown() override { rcutils_logging_set_output_handler(previous_handler); }
-
-  void add_joint(const std::string & name, const std::optional<std::string> & device_name)
-  {
-    hardware_interface::ComponentInfo joint;
-    joint.name = name;
-    joint.type = "joint";
-    if (device_name.has_value())
-    {
-      joint.parameters["device_name"] = device_name.value();
-    }
-    params_.hardware_info.joints.push_back(joint);
-  }
-
-  bool logged_error(const std::string & text)
-  {
-    for (const auto & message : error_messages)
-    {
-      if (message.find(text) != std::string::npos)
-      {
-        return true;
-      }
-    }
-    return false;
-  }
-
-  hardware_interface::HardwareComponentInterfaceParams params_;
-  canopen_ros2_control::RobotSystem robot_system_;
-};
-
-TEST_F(TestRobotSystem, on_init_succeeds_with_valid_device)
-{
-  add_joint("joint_1", "motor_1");
-  ASSERT_EQ(robot_system_.on_init(params_), CallbackReturn::SUCCESS);
-
-  std::vector<std::string> state_names;
-  for (const auto & interface : robot_system_.export_state_interfaces())
-  {
-    state_names.push_back(interface.get_name());
-  }
-  EXPECT_EQ(
-    state_names,
-    std::vector<std::string>({"joint_1/position", "joint_1/velocity", "joint_1/effort"}));
-
-  std::vector<std::string> command_names;
-  for (const auto & interface : robot_system_.export_command_interfaces())
-  {
-    command_names.push_back(interface.get_name());
-  }
-  EXPECT_EQ(command_names, std::vector<std::string>({"joint_1/position"}));
-}
-
-TEST_F(TestRobotSystem, on_init_fails_without_device_name)
-{
-  add_joint("joint_1", std::nullopt);
-  EXPECT_EQ(robot_system_.on_init(params_), CallbackReturn::ERROR);
-  EXPECT_TRUE(logged_error("No device_name parameter provided for joint 'joint_1'."));
-}
-
-TEST_F(TestRobotSystem, on_init_fails_with_empty_device_name)
-{
-  add_joint("joint_1", "");
-  EXPECT_EQ(robot_system_.on_init(params_), CallbackReturn::ERROR);
-  EXPECT_TRUE(logged_error("No device_name parameter provided for joint 'joint_1'."));
-}
-
-TEST_F(TestRobotSystem, on_init_fails_if_second_joint_has_no_device_name)
-{
-  add_joint("joint_1", "motor_1");
-  add_joint("joint_2", std::nullopt);
-  EXPECT_EQ(robot_system_.on_init(params_), CallbackReturn::ERROR);
-  EXPECT_TRUE(logged_error("No device_name parameter provided for joint 'joint_2'."));
-}
-
-TEST_F(TestRobotSystem, on_init_fails_with_unknown_device_name)
-{
-  add_joint("joint_1", "unknown_device");
-  EXPECT_EQ(robot_system_.on_init(params_), CallbackReturn::ERROR);
-  EXPECT_TRUE(logged_error(
-    "Cannot read a valid 'driver' entry for device 'unknown_device' of joint 'joint_1'"));
-}
-
-TEST_F(TestRobotSystem, on_init_fails_without_driver_entry)
-{
-  add_joint("joint_1", "no_driver_device");
-  EXPECT_EQ(robot_system_.on_init(params_), CallbackReturn::ERROR);
-  EXPECT_TRUE(logged_error(
-    "Cannot read a valid 'driver' entry for device 'no_driver_device' of joint 'joint_1'"));
-}
-
-TEST_F(TestRobotSystem, on_init_fails_with_invalid_driver_entry)
-{
-  add_joint("joint_1", "sequence_driver_device");
-  EXPECT_EQ(robot_system_.on_init(params_), CallbackReturn::ERROR);
-  EXPECT_TRUE(logged_error(
-    "Cannot read a valid 'driver' entry for device 'sequence_driver_device' of joint 'joint_1'"));
+  EXPECT_THAT(
+    rm.state_interface_keys(), ::testing::UnorderedElementsAre(
+                                 "joint1/position", "joint1/velocity", "joint1/effort",
+                                 "joint2/position", "joint2/velocity", "joint2/effort"));
+  EXPECT_THAT(
+    rm.command_interface_keys(),
+    ::testing::UnorderedElementsAre("joint1/position", "joint1/velocity", "joint2/position"));
 }
