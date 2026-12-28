@@ -127,7 +127,8 @@ class LaunchTestNode(Node):
         client: Client = self.create_client(
             srv_type, service_name, qos_profile=QoSProfile(depth=1)
         )
-        if not client.wait_for_service(timeout_sec=timeout):
+        # timeout limits the answer; how long a new node takes to discover the server is not tested
+        if not client.wait_for_service(timeout_sec=30.0):
             assert False, "Service server not available."
         future = client.call_async(service_request)
         future.add_done_callback(callback=callback)
