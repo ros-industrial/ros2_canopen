@@ -23,7 +23,7 @@ nodes:
     num_channels: 2  # Number of axes/channels on this device
 
     # Optional: Custom names for each channel (used in joint_states topic)
-    # If not provided, defaults to <node_name>/0, <node_name>/1, etc.
+    # If not provided, defaults to <node_name>/ch0, <node_name>/ch1, etc.
     channel_names:
       - "joint_0"
       - "joint_1"

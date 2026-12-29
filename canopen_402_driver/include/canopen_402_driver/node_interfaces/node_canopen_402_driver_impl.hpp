@@ -306,13 +306,11 @@ void NodeCanopen402Driver<NODETYPE>::configure_common()
   {
   }
 
-  // Generate default names if not provided
-  if (channel_names_.empty())
+  // Generate default names for channels without one. The "ch" prefix is required because the names
+  // are used as service name prefixes, and a ROS name token must not start with a digit.
+  for (size_t i = channel_names_.size(); i < num_channels_; ++i)
   {
-    for (uint8_t i = 0; i < num_channels_; ++i)
-    {
-      channel_names_.push_back(std::string(this->node_->get_name()) + "/" + std::to_string(i));
-    }
+    channel_names_.push_back(std::string(this->node_->get_name()) + "/ch" + std::to_string(i));
   }
 
   // Resolve per-channel scales/offsets into per-channel contexts
