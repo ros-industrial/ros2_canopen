@@ -190,7 +190,7 @@ public:
   {
     try
     {
-      this->timeout_ = this->config_["boot_timeout"].as<int>();
+      this->timeout_ = this->config_["boot_timeout"].template as<int>();
     }
     catch (...)
     {

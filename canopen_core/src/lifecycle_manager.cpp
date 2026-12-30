@@ -108,7 +108,7 @@ bool LifecycleManager::load_from_config()
     this->drivers_get_state_clients.emplace(node_id, get_state_client);
     this->drivers_change_state_clients.emplace(node_id, change_state_client);
 
-    if (device_name.find("master") != std::string::npos)
+    if (device_name == "master")
     {
       this->master_id_ = node_id;
     }
@@ -289,7 +289,7 @@ bool LifecycleManager::bring_up_all()
   }
   for (auto it = this->device_names_to_ids.begin(); it != this->device_names_to_ids.end(); ++it)
   {
-    if (it->first.find("master") == std::string::npos)
+    if (it->first != "master")
     {
       if (!this->bring_up_driver(it->first))
       {
