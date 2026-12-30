@@ -244,8 +244,6 @@ void NodeCanopenBaseDriver<NODETYPE>::deactivate(bool called_from_base)
   {
     poll_timer_->cancel();
   }
-  emcy_queue_.reset();
-  rpdo_queue_.reset();
   if (diagnostic_enabled_.load())
   {
     diagnostic_updater_->removeByName("diagnostic updater");
@@ -486,13 +484,8 @@ void NodeCanopenBaseDriver<NODETYPE>::rdpo_listener()
 template <class NODETYPE>
 void NodeCanopenBaseDriver<NODETYPE>::poll_timer_callback()
 {
-  for (int i = 0; i < 10; i++)
+  while (auto opt = emcy_queue_->try_pop())
   {
-    auto opt = emcy_queue_->try_pop();
-    if (!opt.has_value())
-    {
-      break;
-    }
     try
     {
       if (emcy_cb_)
@@ -507,13 +500,8 @@ void NodeCanopenBaseDriver<NODETYPE>::poll_timer_callback()
       break;
     }
   }
-  for (int i = 0; i < 10; i++)
+  while (auto opt = rpdo_queue_->try_pop())
   {
-    auto opt = rpdo_queue_->try_pop();
-    if (!opt.has_value())
-    {
-      break;
-    }
     try
     {
       if (rpdo_cb_)

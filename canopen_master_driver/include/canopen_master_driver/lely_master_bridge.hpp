@@ -46,7 +46,7 @@ class LelyMasterBridge : public lely::canopen::AsyncMaster
     sdo_write_data_promise;          ///< Pointer to Promise for write service calls
   std::promise<bool> nmt_promise;    ///< Pointer to Promise for nmt service calls
   std::mutex sdo_mutex;              ///< Mutex to guard sdo objects
-  bool running;                      ///< Bool to indicate whether an sdo call is running
+  bool running = false;              ///< Bool to indicate whether an sdo call is running
   std::condition_variable sdo_cond;  ///< Condition variable to sync service calls (one at a time)
   uint8_t node_id;                   ///< Node id of the master
 
