@@ -58,6 +58,38 @@ void NodeCanopen402Driver<rclcpp_lifecycle::LifecycleNode>::init(bool called_fro
   // Per-channel services will be created in configure() after num_channels_ is known
 }
 
+template <class NODETYPE>
+void NodeCanopen402Driver<NODETYPE>::read_mode_services()
+{
+  static const std::set<std::string> known = {
+    "position_mode",
+    "velocity_mode",
+    "torque_mode",
+    "cyclic_velocity_mode",
+    "cyclic_position_mode",
+    "cyclic_torque_mode",
+    "interpolated_position_mode"};
+  mode_services_.clear();
+  const YAML::Node entry = this->config_["mode_services"];
+  if (!entry)
+  {
+    return;
+  }
+  const auto names = entry.template as<std::vector<std::string>>(std::vector<std::string>{});
+  mode_services_.insert(names.begin(), names.end());
+  if (mode_services_.empty())
+  {
+    throw DriverException("Configure: mode_services must be a non-empty list");
+  }
+  for (const auto & name : mode_services_)
+  {
+    if (known.count(name) == 0)
+    {
+      throw DriverException("Configure: unknown mode service '" + name + "'");
+    }
+  }
+}
+
 // Helper method to create per-channel services (called from configure)
 template <class NODETYPE>
 void NodeCanopen402Driver<NODETYPE>::create_per_channel_services()
@@ -126,67 +158,46 @@ void NodeCanopen402Driver<NODETYPE>::create_per_channel_services()
                                     std_srvs::srv::Trigger::Response::SharedPtr response)
       { this->handle_recover(request, response, ch); });
 
-    // Position mode service
-    channels_[ch].handle_set_mode_position =
-      this->node_->template create_service<std_srvs::srv::Trigger>(
-        service_prefix + "position_mode",
-        [this, ch](
-          const std_srvs::srv::Trigger::Request::SharedPtr request,
-          std_srvs::srv::Trigger::Response::SharedPtr response)
-        { this->handle_set_mode_position(request, response, ch); });
-
-    // Velocity mode service
-    channels_[ch].handle_set_mode_velocity =
-      this->node_->template create_service<std_srvs::srv::Trigger>(
-        service_prefix + "velocity_mode",
-        [this, ch](
-          const std_srvs::srv::Trigger::Request::SharedPtr request,
-          std_srvs::srv::Trigger::Response::SharedPtr response)
-        { this->handle_set_mode_velocity(request, response, ch); });
-
-    // Torque mode service
-    channels_[ch].handle_set_mode_torque =
-      this->node_->template create_service<std_srvs::srv::Trigger>(
-        service_prefix + "torque_mode", [this, ch](
-                                          const std_srvs::srv::Trigger::Request::SharedPtr request,
-                                          std_srvs::srv::Trigger::Response::SharedPtr response)
-        { this->handle_set_mode_torque(request, response, ch); });
-
-    // Cyclic velocity mode service
-    channels_[ch].handle_set_mode_cyclic_velocity =
-      this->node_->template create_service<std_srvs::srv::Trigger>(
-        service_prefix + "cyclic_velocity_mode",
-        [this, ch](
-          const std_srvs::srv::Trigger::Request::SharedPtr request,
-          std_srvs::srv::Trigger::Response::SharedPtr response)
-        { this->handle_set_mode_cyclic_velocity(request, response, ch); });
-
-    // Cyclic position mode service
-    channels_[ch].handle_set_mode_cyclic_position =
-      this->node_->template create_service<std_srvs::srv::Trigger>(
-        service_prefix + "cyclic_position_mode",
-        [this, ch](
-          const std_srvs::srv::Trigger::Request::SharedPtr request,
-          std_srvs::srv::Trigger::Response::SharedPtr response)
-        { this->handle_set_mode_cyclic_position(request, response, ch); });
-
-    // Cyclic torque mode service
-    channels_[ch].handle_set_mode_cyclic_torque =
-      this->node_->template create_service<std_srvs::srv::Trigger>(
-        service_prefix + "cyclic_torque_mode",
-        [this, ch](
-          const std_srvs::srv::Trigger::Request::SharedPtr request,
-          std_srvs::srv::Trigger::Response::SharedPtr response)
-        { this->handle_set_mode_cyclic_torque(request, response, ch); });
-
-    // Interpolated position mode service
-    channels_[ch].handle_set_mode_interpolated_position =
-      this->node_->template create_service<std_srvs::srv::Trigger>(
-        service_prefix + "interpolated_position_mode",
-        [this, ch](
-          const std_srvs::srv::Trigger::Request::SharedPtr request,
-          std_srvs::srv::Trigger::Response::SharedPtr response)
-        { this->handle_set_mode_interpolated_position(request, response, ch); });
+    // Mode services, limited to `mode_services` if configured
+    using ModeHandler = void (NodeCanopen402Driver<NODETYPE>::*)(
+      const std_srvs::srv::Trigger::Request::SharedPtr, std_srvs::srv::Trigger::Response::SharedPtr,
+      uint8_t);
+    const auto create_mode_service = [this, ch, &service_prefix](
+                                       const std::string & name,
+                                       rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr & service,
+                                       ModeHandler handler)
+    {
+      if (!mode_services_.empty() && mode_services_.count(name) == 0)
+      {
+        return;
+      }
+      service = this->node_->template create_service<std_srvs::srv::Trigger>(
+        service_prefix + name, [this, ch, handler](
+                                 const std_srvs::srv::Trigger::Request::SharedPtr request,
+                                 std_srvs::srv::Trigger::Response::SharedPtr response)
+        { (this->*handler)(request, response, ch); });
+    };
+    create_mode_service(
+      "position_mode", channels_[ch].handle_set_mode_position,
+      &NodeCanopen402Driver<NODETYPE>::handle_set_mode_position);
+    create_mode_service(
+      "velocity_mode", channels_[ch].handle_set_mode_velocity,
+      &NodeCanopen402Driver<NODETYPE>::handle_set_mode_velocity);
+    create_mode_service(
+      "torque_mode", channels_[ch].handle_set_mode_torque,
+      &NodeCanopen402Driver<NODETYPE>::handle_set_mode_torque);
+    create_mode_service(
+      "cyclic_velocity_mode", channels_[ch].handle_set_mode_cyclic_velocity,
+      &NodeCanopen402Driver<NODETYPE>::handle_set_mode_cyclic_velocity);
+    create_mode_service(
+      "cyclic_position_mode", channels_[ch].handle_set_mode_cyclic_position,
+      &NodeCanopen402Driver<NODETYPE>::handle_set_mode_cyclic_position);
+    create_mode_service(
+      "cyclic_torque_mode", channels_[ch].handle_set_mode_cyclic_torque,
+      &NodeCanopen402Driver<NODETYPE>::handle_set_mode_cyclic_torque);
+    create_mode_service(
+      "interpolated_position_mode", channels_[ch].handle_set_mode_interpolated_position,
+      &NodeCanopen402Driver<NODETYPE>::handle_set_mode_interpolated_position);
 
     // Target service (uses COTargetDouble without channel field, since channel is in service name)
     channels_[ch].handle_set_target =
@@ -433,6 +444,7 @@ void NodeCanopen402Driver<NODETYPE>::configure_common()
     num_channels_, scale_pos_to_dev_, scale_pos_from_dev_, scale_vel_to_dev_, scale_vel_from_dev_,
     scale_eff_from_dev_, offset_pos_to_dev_, offset_pos_from_dev_, homing_timeout_seconds_);
 
+  read_mode_services();
   // Create per-channel services
   create_per_channel_services();
 }
