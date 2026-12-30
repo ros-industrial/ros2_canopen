@@ -204,6 +204,12 @@ bool Motor402::switchState(const State402::InternalState & target)
     {
       this->diag_collector_->addf("cia402_state", "State switched to: %d", next);
     }
+    // Transition 15 needs a rising edge on the fault reset bit, which an earlier failed reset
+    // can have left set: clear it for one write (handleWrite) before setting it.
+    if (state == State402::Fault)
+    {
+      start_fault_reset_ = true;
+    }
     lock.unlock();
     if (state != next && !state_handler_.waitForNewState(abstime, state))
     {
@@ -491,6 +497,82 @@ bool Motor402::handleDisable()
   {
     std::cout << "Could not read motor state" << std::endl;
     return false;
+  }
+  const State402::InternalState state = state_handler_.getState();
+  // Below Switched On the power stage is already off: stay there instead of switching it on.
+  if (state == State402::Switch_On_Disabled || state == State402::Ready_To_Switch_On)
+  {
+    RCLCPP_INFO(rclcpp::get_logger("canopen_402_driver"), "Disable: already disabled");
+    // The controlword is a level: drop a switch on left by a failed enable, or the drive
+    // executes it later (transition 3).
+    std::scoped_lock lock(cw_mutex_);
+    control_word_ &= ~((1 << Command402::CW_Switch_On) | (1 << Command402::CW_Enable_Operation));
+    return true;
+  }
+  if (state == State402::Quick_Stop_Active)
+  {
+    // Quick Stop Active has no transition to Switched On; disable voltage (transition 12)
+    // leads to Switch On Disabled. It would cut a running quick-stop ramp, so wait until
+    // the drive reports standstill (target reached) first, or leaves the state on its own
+    // (quick stop option codes 0..4). Target reached can still be set from the time before the
+    // stop (profile velocity at constant speed), so the axis must also stand still.
+    const auto deadline = std::chrono::steady_clock::now() + state_switch_timeout_;
+    const auto read_velocity = [this](int32_t & velocity)
+    {
+      const uint16_t index = get_channel_index(0x606C);
+      // Not get_speed(): it returns the local copy, often 0, when the SDO upload fails.
+      if (!driver->is_tpdo_mapped(index, 0))
+      {
+        return driver->sync_sdo_read_typed<int32_t>(index, 0, velocity, state_switch_timeout_);
+      }
+      velocity = driver->universal_get_value<int32_t>(index, 0);
+      return true;
+    };
+    int32_t first_velocity = 0;
+    const bool readable = read_velocity(first_velocity);
+    while (state_handler_.getState() == State402::Quick_Stop_Active)
+    {
+      if (status_word_ & (1 << State402::SW_Target_reached))
+      {
+        if (!readable)
+        {
+          RCLCPP_ERROR(
+            rclcpp::get_logger("canopen_402_driver"),
+            "Disable: cannot read the velocity (0x606C), standstill not confirmed");
+          return false;
+        }
+        // Zero or a changed sign needs no threshold in the drive's velocity units.
+        int32_t velocity = 0;
+        if (read_velocity(velocity))
+        {
+          if (first_velocity == 0) first_velocity = velocity;
+          if (velocity == 0 || (velocity < 0) != (first_velocity < 0)) break;
+        }
+      }
+      if (std::chrono::steady_clock::now() > deadline)
+      {
+        RCLCPP_ERROR(
+          rclcpp::get_logger("canopen_402_driver"), "Disable: quick stop did not reach standstill");
+        return false;
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    }
+    const State402::InternalState now = state_handler_.getState();
+    if (now == State402::Switch_On_Disabled) return true;
+    // A fault during the quick stop: disable must not reset it (transition 15), ~/recover does.
+    if (now != State402::Quick_Stop_Active)
+    {
+      RCLCPP_ERROR(
+        rclcpp::get_logger("canopen_402_driver"), "Disable: quick stop ended in %d", now);
+      return false;
+    }
+    RCLCPP_INFO(rclcpp::get_logger("canopen_402_driver"), "Disable: quick stop -> voltage off");
+    if (!switchState(State402::Switch_On_Disabled))
+    {
+      std::cout << "Could not disable motor" << std::endl;
+      return false;
+    }
+    return true;
   }
   RCLCPP_INFO(rclcpp::get_logger("canopen_402_driver"), "Disable");
   if (!switchState(State402::Switched_On))

@@ -1,0 +1,7 @@
+master:
+  node_id: 1
+
+drive:
+  node_id: 2
+  dcf: "drive.eds"
+  boot: false  # SDO works at once, the tests need no boot
