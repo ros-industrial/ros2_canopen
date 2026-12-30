@@ -18,6 +18,8 @@
 #include <lely/coapp/master.hpp>
 #include <lely/ev/exec.hpp>
 
+#include <cstdint>
+
 namespace ros2_canopen
 {
 namespace node_interfaces
@@ -118,6 +120,18 @@ public:
    *
    */
   virtual void remove_from_master() = 0;
+
+  /**
+   * @brief Period at which the device container has to call shared_poll()
+   *
+   * @return Period in ms, 0 if the driver polls on its own.
+   */
+  virtual uint32_t shared_poll_period_ms() const { return 0; }
+
+  /**
+   * @brief Run one poll cycle on behalf of the driver. No-op while the driver is not active.
+   */
+  virtual void shared_poll() {}
 };
 }  // namespace node_interfaces
 }  // namespace ros2_canopen

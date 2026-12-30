@@ -47,6 +47,8 @@ protected:
   int sdo_timeout_ms_;
   int boot_timeout_ms_;
   bool polling_;
+  bool shared_poll_ = false;      ///< The device container polls instead of an own timer.
+  std::mutex shared_poll_mutex_;  ///< Keeps remove_from_master() out of a running shared poll.
 
   // nmt state callback
   std::function<void(canopen::NmtState, uint8_t)> nmt_state_cb_;
@@ -106,6 +108,10 @@ public:
   virtual void add_to_master();
 
   virtual void remove_from_master();
+
+  uint32_t shared_poll_period_ms() const override { return shared_poll_ ? period_ms_ : 0; }
+
+  void shared_poll() override;
 
   /**
    * @brief Register a callback for NMT state change

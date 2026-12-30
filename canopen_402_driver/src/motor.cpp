@@ -97,8 +97,11 @@ bool Motor402::switchMode(uint16_t mode)
 {
   if (mode == MotorBase::No_Mode)
   {
-    std::scoped_lock lock(mode_mutex_);
-    selected_mode_.reset();
+    {
+      // Not held during the SDO transfer below, the poll cycle needs it.
+      std::scoped_lock lock(mode_mutex_);
+      selected_mode_.reset();
+    }
     try
     {  // try to set mode (use channel-specific index)
       driver->universal_set_value<int8_t>(get_channel_index(op_mode_index), 0x0, mode);
@@ -179,8 +182,10 @@ bool Motor402::switchMode(uint16_t mode)
     }
     else
     {
+      const uint16_t current_mode = mode_id_;
+      lock.unlock();  // The poll cycle needs the mutex, do not hold it during the SDO transfer.
       RCLCPP_INFO(rclcpp::get_logger("canopen_402_driver"), "Mode switch timed out.");
-      driver->universal_set_value<int8_t>(get_channel_index(op_mode_index), 0x0, mode_id_);
+      driver->universal_set_value<int8_t>(get_channel_index(op_mode_index), 0x0, current_mode);
       if (enable_diagnostics_.load())
       {
         this->diag_collector_->addf(

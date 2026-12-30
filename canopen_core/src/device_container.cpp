@@ -357,7 +357,14 @@ bool DeviceContainer::load_drivers()
         return false;
       }
       add_node_to_executor(registered_drivers_[node_id.value()]->get_node_base_interface());
-      registered_drivers_[node_id.value()]->init();
+      auto driver = registered_drivers_[node_id.value()];
+      driver->init();
+      auto driver_interface = driver->get_node_canopen_driver_interface();
+      const uint32_t period_ms = driver_interface ? driver_interface->shared_poll_period_ms() : 0;
+      if (period_ms > 0)
+      {
+        shared_poller_.add(period_ms, [driver_interface]() { driver_interface->shared_poll(); });
+      }
     }
   }
   return true;

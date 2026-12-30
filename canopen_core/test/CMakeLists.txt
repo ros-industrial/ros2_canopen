@@ -1,3 +1,13 @@
+ament_add_gtest(test_shared_poller
+  test_shared_poller.cpp
+)
+target_include_directories(test_shared_poller PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}/../include/
+)
+target_link_libraries(test_shared_poller
+    rclcpp::rclcpp
+)
+
 ament_add_gmock(test_node_canopen_driver
     test_node_canopen_driver.cpp
 )
