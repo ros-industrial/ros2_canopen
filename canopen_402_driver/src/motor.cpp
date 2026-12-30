@@ -451,6 +451,20 @@ bool Motor402::handleHalt()
 }
 bool Motor402::handleRecover()
 {
+  // The TPDO-mapped statusword can lag behind the drive and hide a new fault: ask the drive.
+  const auto read_drive_state = [this]()
+  {
+    uint16_t sw = 0;
+    return driver->sync_sdo_read_typed<uint16_t>(
+             get_channel_index(status_word_entry_index), 0x0, sw, std::chrono::seconds(1))
+             ? state_handler_.read(sw)
+             : State402::Unknown;
+  };
+  if (read_drive_state() == State402::Unknown)
+  {
+    std::cout << "Could not read motor state" << std::endl;
+    return false;
+  }
   start_fault_reset_ = true;
   {
     std::scoped_lock lock(mode_mutex_);
@@ -460,7 +474,8 @@ bool Motor402::handleRecover()
       return false;
     }
   }
-  if (!switchState(State402::Operation_Enable))
+  // A late statusword can end the wait early, so the drive has to confirm the result.
+  if (!switchState(State402::Operation_Enable) || read_drive_state() != State402::Operation_Enable)
   {
     std::cout << "Could not enable motor" << std::endl;
     return false;
