@@ -19,11 +19,13 @@ struct Probe : canopen_ros2_control::RobotSystem
 // (joint name, URDF channel or nullptr for "no param")
 using Joints = std::vector<std::pair<std::string, const char *>>;
 
-static CallbackReturn init(Probe & system, const Joints & joints, const std::string & bus_extra = "")
+static CallbackReturn init(
+  Probe & system, const Joints & joints, const std::string & bus_extra = "")
 {
   const std::string bus = ::testing::TempDir() + "bus_434.yml";
   std::ofstream(bus) << "dev:\n  node_id: 2\n  driver: ros2_canopen::Cia402Driver\n"
-                     << "  position_mode: 1\n" << bus_extra;
+                     << "  position_mode: 1\n"
+                     << bus_extra;
 
   hardware_interface::HardwareComponentInterfaceParams params;
   auto & info = params.hardware_info;
