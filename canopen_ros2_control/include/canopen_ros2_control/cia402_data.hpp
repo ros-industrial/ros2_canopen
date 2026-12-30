@@ -18,6 +18,8 @@
 #define CANOPEN_ROS2_CONTROL__CIA402_DATA_HPP_
 #include <yaml-cpp/yaml.h>
 #include <cstdint>
+#include <exception>
+#include <limits>
 #include <memory>
 #include <string>
 #include "canopen_402_driver/base.hpp"
@@ -33,6 +35,7 @@ namespace canopen_ros2_control
 struct Cia402Data
 {
   uint8_t node_id;
+  uint8_t channel = 0;  // Channel for multi-axis support (0 for single-axis, 1+ for multi-axis)
   std::string joint_name;
   std::shared_ptr<ros2_canopen::Cia402Driver> driver;
   std::map<std::string, ros2_canopen::MotorBase::OperationMode> command_interface_to_operation_mode;
@@ -63,8 +66,54 @@ struct Cia402Data
     }
 
     node_id = config["node_id"].as<uint16_t>();
-    RCLCPP_INFO(
-      rclcpp::get_logger(joint_name), "Node id for '%s' is '%u'", joint.name.c_str(), node_id);
+
+    // Get channel parameter (defaults to 0 for backward compatibility).
+    // URDF joint <param name="channel"> takes precedence so that RobotSystem
+    // can map multiple joints onto a single multi-channel CANopen node — the
+    // same convention Cia402System already uses (see cia402_system.cpp).
+    auto joint_channel_param = joint.parameters.find("channel");
+    if (joint_channel_param != joint.parameters.end())
+    {
+      int channel_value = -1;
+      try
+      {
+        size_t parsed_chars = 0;
+        channel_value = std::stoi(joint_channel_param->second, &parsed_chars);
+        if (parsed_chars != joint_channel_param->second.size())
+        {
+          channel_value = -1;
+        }
+      }
+      catch (const std::exception &)
+      {
+        channel_value = -1;
+      }
+      if (channel_value < 0 || channel_value > std::numeric_limits<uint8_t>::max())
+      {
+        RCLCPP_ERROR(
+          rclcpp::get_logger(joint_name),
+          "Invalid channel '%s' for '%s', expected an integer between 0 and 255",
+          joint_channel_param->second.c_str(), joint.name.c_str());
+        return false;
+      }
+      channel = static_cast<uint8_t>(channel_value);
+      RCLCPP_INFO(
+        rclcpp::get_logger(joint_name),
+        "Node id for '%s' is '%u', channel is '%u' (from URDF joint param)", joint.name.c_str(),
+        node_id, channel);
+    }
+    else if (config["channel"])
+    {
+      channel = config["channel"].as<uint8_t>();
+      RCLCPP_INFO(
+        rclcpp::get_logger(joint_name), "Node id for '%s' is '%u', channel is '%u'",
+        joint.name.c_str(), node_id, channel);
+    }
+    else
+    {
+      RCLCPP_INFO(
+        rclcpp::get_logger(joint_name), "Node id for '%s' is '%u'", joint.name.c_str(), node_id);
+    }
 
     if (config["position_mode"])
     {
@@ -142,13 +191,13 @@ struct Cia402Data
 
   void read_state()
   {
-    actual_position = driver->get_position();
-    actual_velocity = driver->get_speed();
+    actual_position = driver->get_position(channel);
+    actual_velocity = driver->get_speed(channel);
   }
 
   void write_target()
   {
-    const uint16_t & mode = driver->get_mode();
+    const uint16_t & mode = driver->get_mode(channel);
     switch (mode)
     {
       case MotorBase::No_Mode:
@@ -156,15 +205,15 @@ struct Cia402Data
       case MotorBase::Profiled_Position:
       case MotorBase::Cyclic_Synchronous_Position:
       case MotorBase::Interpolated_Position:
-        driver->set_target(target_position);
+        driver->set_target(target_position, channel);
         break;
       case MotorBase::Profiled_Velocity:
       case MotorBase::Cyclic_Synchronous_Velocity:
-        driver->set_target(target_velocity);
+        driver->set_target(target_velocity, channel);
         break;
       case MotorBase::Profiled_Torque:
       case MotorBase::Cyclic_Synchronous_Torque:
-        driver->set_target(target_torque);
+        driver->set_target(target_torque, channel);
         break;
       default:
         RCLCPP_INFO(rclcpp::get_logger("robot_system_interface"), "Mode not supported");
@@ -193,7 +242,7 @@ struct Cia402Data
       rclcpp::get_logger(joint_name),
       "Switching to '%s' command mode with CIA402 operation mode '%u'",
       interfaces_to_running[0].c_str(), mode);
-    return driver->set_operation_mode(mode);
+    return driver->set_operation_mode(mode, channel);
   }
 
   bool check_id(uint8_t id)
