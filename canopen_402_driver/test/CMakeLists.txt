@@ -5,6 +5,15 @@ target_link_libraries(test_input_checks
   node_canopen_cia402_driver
 )
 
+ament_add_gtest(test_profiled_position_mode
+test_profiled_position_mode.cpp
+)
+target_link_libraries(test_profiled_position_mode
+  node_canopen_cia402_driver
+)
+file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/master.dcf ${CMAKE_CURRENT_SOURCE_DIR}/target_position.eds
+  DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
+
 ament_add_gtest(test_driver_component
 test_driver_component.cpp
 )

@@ -850,8 +850,14 @@ public:
     return value;
   }
 
+  /**
+   * @brief Writes a value by PDO if the object is mapped, otherwise by SDO
+   *
+   * @return false if the SDO write failed or timed out. A PDO is not confirmed, so true then only
+   * means that it was handed over for sending.
+   */
   template <typename T>
-  void universal_set_value(uint16_t index, uint8_t subindex, T value)
+  bool universal_set_value(uint16_t index, uint8_t subindex, T value)
   {
     bool is_rpdo = false;
     if (this->pdo_map_->find(index) != this->pdo_map_->end())
@@ -869,11 +875,9 @@ public:
       this->dictionary_->setVal<T>(index, subindex, value);
       this->tpdo_mapped[index][subindex] = value;
       this->tpdo_mapped[index][subindex].WriteEvent();
+      return true;
     }
-    else
-    {
-      sync_sdo_write_typed(index, subindex, value, this->sdo_timeout);
-    }
+    return sync_sdo_write_typed(index, subindex, value, this->sdo_timeout);
   }
 };
 

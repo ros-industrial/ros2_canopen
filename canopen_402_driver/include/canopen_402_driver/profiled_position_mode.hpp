@@ -18,7 +18,9 @@
 #ifndef PROFILED_POSITION_MODE_HPP
 #define PROFILED_POSITION_MODE_HPP
 
+#include <cmath>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include "canopen_base_driver/lely_driver_bridge.hpp"
 #include "mode_target_helper.hpp"
@@ -79,7 +81,12 @@ public:
         else
         {
           // Apply channel offset to object dictionary index
-          driver->universal_set_value(base_index + channel_offset_, 0x0, target);
+          if (!driver->universal_set_value(base_index + channel_offset_, 0x0, target))
+          {
+            // The drive still has its old target: do not start it, try again in the next cycle.
+            // Keep the halt bit as long as no target has reached the drive in this mode.
+            return !std::isnan(last_target_);
+          }
           cw.set(CW_NewPoint);
           last_target_ = target;
         }

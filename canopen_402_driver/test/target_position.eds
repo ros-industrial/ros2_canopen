@@ -1,0 +1,35 @@
+[DeviceInfo]
+VendorName=ros2_canopen
+ProductName=Drive with a target position
+GranularityBoolean=1
+
+[DeviceComissioning]
+NodeID=2
+
+[MandatoryObjects]
+SupportedObjects=2
+1=0x1000
+2=0x1001
+
+[OptionalObjects]
+SupportedObjects=1
+1=0x607A
+
+[ManufacturerObjects]
+SupportedObjects=0
+
+[1000]
+ParameterName=Device type
+DataType=0x0007
+AccessType=ro
+DefaultValue=0x00020192
+
+[1001]
+ParameterName=Error register
+DataType=0x0005
+AccessType=ro
+
+[607A]
+ParameterName=Target position
+DataType=0x0004
+AccessType=rw
