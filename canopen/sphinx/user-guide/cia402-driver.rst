@@ -132,7 +132,7 @@ Additional parameters that can be used in bus.yml for this driver.
     - The state to switch the operation mode in: 2 (Switch On Disabled), 3 (Ready To Switch On), 4 (Switched On) or 5 (Operation Enable). Default: 5. Other values fail configure.
   * - release_halt_without_target
     - bool
-    - Release the halt bit (controlword bit 8) in Operation Enabled even when no target has been set for the active mode. Workaround for drives that refuse to change the mode of operation while halt is set. Caution: the drive will act on the target value currently stored in its object dictionary. Default: false.
+    - Release the halt bit (controlword bit 8) in Operation Enabled even when no target has been set for the active mode. Workaround for drives that refuse to change the mode of operation while halt is set. Applies to all channels. Only has an effect with ``switching_state: 5`` (Operation Enabled, the default), since halt stays set in the other states. **Caution: enabling this can move the motor.** The drive acts on the target value currently stored in its object dictionary, which may be an old one, for example after switching back to a velocity or torque mode or after ``recover``. Default: false.
   * - supported_drive_modes
     - uint32
     - Overrides the supported drive modes (object 0x6502) instead of reading them from the device. Use this for drives that do not answer SDO requests for 0x6502 or report incorrect values. Uses the 0x6502 bitmask format, e.g. 0x25 for profiled position, profiled velocity and homing. Applies to all channels. Default: read from device.
