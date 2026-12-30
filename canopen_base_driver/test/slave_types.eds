@@ -1,0 +1,68 @@
+[DeviceInfo]
+VendorName=ROS-Industrial
+VendorNumber=0x555
+ProductName=Test slave with an unsupported data type
+NrOfRXPDO=0
+NrOfTXPDO=0
+
+[MandatoryObjects]
+SupportedObjects=3
+1=0x1000
+2=0x1001
+3=0x1018
+
+[OptionalObjects]
+SupportedObjects=1
+1=0x1017
+
+[ManufacturerObjects]
+SupportedObjects=2
+1=0x2000
+2=0x4000
+
+[1000]
+ParameterName=Device type
+DataType=0x0007
+AccessType=ro
+DefaultValue=0x00000000
+
+[1001]
+ParameterName=Error register
+DataType=0x0005
+AccessType=ro
+
+[1017]
+ParameterName=Producer heartbeat time
+DataType=0x0006
+AccessType=rw
+DefaultValue=0
+
+[1018]
+SubNumber=2
+ParameterName=Identity object
+ObjectType=0x09
+
+[1018sub0]
+ParameterName=Highest sub-index supported
+DataType=0x0005
+AccessType=const
+DefaultValue=1
+
+[1018sub1]
+ParameterName=Vendor-ID
+DataType=0x0007
+AccessType=ro
+DefaultValue=0x00000555
+
+[2000]
+ParameterName=VISIBLE_STRING object
+DataType=0x0009
+AccessType=rw
+DefaultValue=test
+
+[4000]
+ParameterName=UNSIGNED64 object, mapped to the master's TPDO 2 by master.dcf
+DataType=0x001B
+AccessType=rw
+PDOMapping=1
+DefaultValue=0

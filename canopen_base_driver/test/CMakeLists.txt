@@ -47,5 +47,5 @@ target_link_libraries(test_base_driver_component
 ament_add_gtest(test_lely_driver_bridge test_lely_driver_bridge.cpp)
 target_link_libraries(test_lely_driver_bridge lely_driver_bridge)
 
-
-file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/master.dcf DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
+file(COPY ${CMAKE_CURRENT_SOURCE_DIR}/master.dcf ${CMAKE_CURRENT_SOURCE_DIR}/slave_types.eds
+  DESTINATION ${CMAKE_CURRENT_BINARY_DIR})
