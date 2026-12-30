@@ -18,7 +18,7 @@ from lifecycle_msgs.srv import GetState, ChangeState
 from lifecycle_msgs.msg import State, Transition
 from std_srvs.srv import Trigger
 from canopen_interfaces.srv import CORead, COWrite, COReadID, COWriteID
-from canopen_interfaces.msg import COData
+from canopen_interfaces.msg import COData, CODataArray
 
 
 class TestNode(Node):
@@ -128,7 +128,7 @@ class TestNode(Node):
     def checkRpdoTpdo(self, node_name, index: int, subindex: int, data: int) -> bool:
         publisher = self.create_publisher(COData, "/" + node_name + "/tpdo", 10)
         subscriber = self.create_subscription(
-            COData, "/" + node_name + "/rpdo", self.rpdo_callback, 10
+            CODataArray, "/" + node_name + "/rpdo", self.rpdo_callback, 10
         )
         target = COData()
         target.index = index

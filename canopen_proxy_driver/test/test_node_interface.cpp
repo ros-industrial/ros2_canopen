@@ -12,8 +12,12 @@
 //    See the License for the specific language governing permissions and
 //    limitations under the License.
 
+#include <functional>
+#include <memory>
 #include <rclcpp/executors.hpp>
+#include <string>
 #include <thread>
+#include <vector>
 #include "canopen_proxy_driver/node_interfaces/node_canopen_proxy_driver.hpp"
 #include "gtest/gtest.h"
 
@@ -93,4 +97,87 @@ TEST(NodeCanopenBasicLifecycleMaster, test_good_sequence_advanced)
   exec->remove_node(node->get_node_base_interface());
   delete interface;
   delete node;
+}
+
+/// Runs the poll cycle without a CAN master: the RPDO queue is filled by the test.
+class PollableProxyDriver
+: public ros2_canopen::node_interfaces::NodeCanopenProxyDriver<rclcpp::Node>
+{
+public:
+  using NodeCanopenProxyDriver::NodeCanopenProxyDriver;
+  void make_active()
+  {
+    emcy_queue_ = std::make_shared<ros2_canopen::SafeQueue<ros2_canopen::COEmcy>>();
+    rpdo_queue_ = std::make_shared<ros2_canopen::SafeQueue<ros2_canopen::COData>>();
+    activated_.store(true);
+  }
+  void receive(uint16_t index, uint32_t data) { rpdo_queue_->push({index, 0, data}); }
+  void poll() { poll_timer_callback(); }
+};
+
+class ProxyDriverConfigTest : public ::testing::Test
+{
+protected:
+  void SetUp() override
+  {
+    rclcpp::init(0, nullptr);
+    node_ = std::make_shared<rclcpp::Node>("motor");
+    driver_ = std::make_unique<PollableProxyDriver>(node_.get());
+    interface().init();
+  }
+  void TearDown() override
+  {
+    driver_.reset();
+    node_.reset();
+    rclcpp::shutdown();
+  }
+  ros2_canopen::node_interfaces::NodeCanopenDriverInterface & interface() { return *driver_; }
+  void configure(const std::string & extra)
+  {
+    node_->set_parameter(
+      rclcpp::Parameter("config", "node_id: 1\ndcf: simple.eds\ndcf_path: ''\n" + extra));
+    interface().configure();
+  }
+  void spin_until(const std::function<bool()> & done)
+  {
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (!done() && std::chrono::steady_clock::now() < deadline)
+    {
+      rclcpp::spin_some(node_);
+      std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    ASSERT_TRUE(done());
+  }
+
+  rclcpp::Node::SharedPtr node_;
+  std::unique_ptr<PollableProxyDriver> driver_;
+};
+
+TEST_F(ProxyDriverConfigTest, PublishesOnePollCycleAsOneMessageInOrder)
+{
+  configure("");
+
+  std::vector<canopen_interfaces::msg::CODataArray> received;
+  auto sub = node_->create_subscription<canopen_interfaces::msg::CODataArray>(
+    "/motor/rpdo", 10,
+    [&received](const canopen_interfaces::msg::CODataArray & msg) { received.push_back(msg); });
+  driver_->make_active();
+  spin_until([&sub]() { return sub->get_publisher_count() == 1; });
+
+  driver_->poll();  // Nothing received: no empty message.
+  driver_->receive(0x6041, 0x5237);
+  driver_->receive(0x6064, 0xFFFF0000);
+  driver_->poll();
+  driver_->receive(0x6041, 0x4238);
+  driver_->poll();
+  spin_until([&received]() { return received.size() >= 2; });
+
+  ASSERT_EQ(received.size(), 2u);
+  ASSERT_EQ(received[0].data.size(), 2u);
+  EXPECT_EQ(received[0].data[0].index, 0x6041);
+  EXPECT_EQ(received[0].data[0].data, 0x5237u);
+  EXPECT_EQ(received[0].data[1].index, 0x6064);
+  EXPECT_EQ(received[0].data[1].data, 0xFFFF0000u);
+  ASSERT_EQ(received[1].data.size(), 1u);
+  EXPECT_EQ(received[1].data[0].data, 0x4238u);
 }
