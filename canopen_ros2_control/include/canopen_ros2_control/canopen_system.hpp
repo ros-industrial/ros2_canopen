@@ -496,6 +496,28 @@ protected:
   // threads
   std::unique_ptr<std::thread> spin_thread_;
 
+  // Full name of the command interface that opens the PDO output, from the hardware parameter
+  // "pdo_gate_interface". Empty: the PDO output is always open.
+  std::string pdo_gate_interface_;
+  bool pdo_output_enabled_{true};
+
+  /**
+   * @brief Reads "pdo_gate_interface" from the hardware parameters.
+   *
+   * @return false if the named command interface is not declared by a gpio in the URDF
+   */
+  bool initPdoGate();
+
+  /**
+   * @brief Updates pdo_output_enabled_ from the gate's command. No command (NaN) means closed.
+   *
+   * @return true if pdo_output_enabled_ changed
+   */
+  bool updatePdoGate();
+
+  // Opens or closes the PDO output of all drivers when the gate's command changed.
+  void applyPdoGate();
+
   void spin();
   void clean();
   // stores an EMCY in the node's emcy/* state interfaces and logs it; runs on driver threads

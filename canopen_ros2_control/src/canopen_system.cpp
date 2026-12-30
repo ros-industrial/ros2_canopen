@@ -71,6 +71,11 @@ hardware_interface::CallbackReturn CanopenSystem::on_init(
     kLogger, "can_interface_name: '%s'", info_.hardware_parameters["can_interface_name"].c_str());
   RCLCPP_INFO(kLogger, "master_bin: '%s'", info_.hardware_parameters["master_bin"].c_str());
 
+  if (!initPdoGate())
+  {
+    return CallbackReturn::ERROR;
+  }
+
   return CallbackReturn::SUCCESS;
 }
 
@@ -79,6 +84,9 @@ hardware_interface::CallbackReturn CanopenSystem::on_configure(
 {
   executor_ = std::make_shared<rclcpp::executors::MultiThreadedExecutor>();
   device_container_ = std::make_shared<ros2_canopen::DeviceContainer>(executor_);
+  // The drivers send PDOs as soon as they are loaded, before the first write().
+  pdo_output_enabled_ = pdo_gate_interface_.empty();
+  device_container_->set_initial_pdo_output_enabled(pdo_output_enabled_);
   executor_->add_node(device_container_);
 
   // threads
@@ -294,6 +302,55 @@ CanopenSystem::export_unlisted_command_interface_descriptions()
   return unlisted_descriptions(command_bindings_, joint_command_interfaces_);
 }
 
+bool CanopenSystem::initPdoGate()
+{
+  pdo_gate_interface_ = info_.hardware_parameters["pdo_gate_interface"];
+  pdo_output_enabled_ = pdo_gate_interface_.empty();
+  if (pdo_gate_interface_.empty())
+  {
+    return true;
+  }
+  for (const auto & gpio : info_.gpios)
+  {
+    for (const auto & interface : gpio.command_interfaces)
+    {
+      if (gpio.name + "/" + interface.name == pdo_gate_interface_)
+      {
+        return true;
+      }
+    }
+  }
+  RCLCPP_ERROR(
+    kLogger, "pdo_gate_interface '%s' is not a gpio command interface in the URDF",
+    pdo_gate_interface_.c_str());
+  return false;
+}
+
+bool CanopenSystem::updatePdoGate()
+{
+  if (pdo_gate_interface_.empty())
+  {
+    return false;
+  }
+  const bool enabled = get_command(pdo_gate_interface_) >= 0.5;  // false for NaN
+  const bool changed = enabled != pdo_output_enabled_;
+  pdo_output_enabled_ = enabled;
+  return changed;
+}
+
+void CanopenSystem::applyPdoGate()
+{
+  if (!updatePdoGate())
+  {
+    return;
+  }
+  for (const auto & [node_id, driver] : device_container_->get_registered_drivers())
+  {
+    driver->get_node_canopen_driver_interface()->set_pdo_output_enabled(pdo_output_enabled_);
+  }
+  RCLCPP_INFO(kLogger, "CANopen PDO output %s", pdo_output_enabled_ ? "enabled" : "disabled");
+}
+
 void CanopenSystem::publish_states()
 {
   for (const auto & binding : state_bindings_)
@@ -369,6 +426,7 @@ hardware_interface::return_type CanopenSystem::write(
 {
   // TODO(anyone): write robot's commands'
   fetch_commands();
+  applyPdoGate();
   auto drivers = device_container_->get_registered_drivers();
 
   for (auto it = canopen_data_.begin(); it != canopen_data_.end(); ++it)

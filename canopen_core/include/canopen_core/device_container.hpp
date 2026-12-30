@@ -198,6 +198,14 @@ public:
   }
 
   /**
+   * @brief Set the PDO output state in which drivers loaded by init() start
+   *
+   * Drivers write their PDOs as soon as they are loaded, so disabling the output of the
+   * registered drivers after init() is too late to keep the bus quiet.
+   */
+  void set_initial_pdo_output_enabled(bool enabled) { initial_pdo_output_enabled_ = enabled; }
+
+  /**
    * @brief Get the number of registered drivers
    *
    * @return size_t
@@ -284,6 +292,7 @@ protected:
   std::string dcf_bin_;             ///< Cached value of .bin file parameter
   std::string can_interface_name_;  ///< Cached value of can interface name
   bool lifecycle_operation_;
+  bool initial_pdo_output_enabled_{true};  ///< PDO output state of newly loaded drivers
 
   // ROS Objects
   std::weak_ptr<rclcpp::Executor> executor_;  ///< Pointer to ros executor instance

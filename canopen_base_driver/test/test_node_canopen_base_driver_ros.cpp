@@ -94,3 +94,20 @@ TEST(NodeCanopenBasicLifecycleMaster, test_good_sequence_advanced)
   delete interface;
   delete node;
 }
+
+// The hardware closes the output before the driver talks to the device for the first time.
+TEST(NodeCanopenBaseDriver, pdo_output_state_set_before_init_is_kept)
+{
+  rclcpp::init(0, nullptr);
+  {
+    rclcpp::Node node("Node");
+    ros2_canopen::node_interfaces::NodeCanopenBaseDriver<rclcpp::Node> driver(&node);
+    ros2_canopen::node_interfaces::NodeCanopenDriverInterface & interface = driver;
+
+    EXPECT_TRUE(driver.is_pdo_output_enabled());
+    interface.set_pdo_output_enabled(false);
+    interface.init();
+    EXPECT_FALSE(driver.is_pdo_output_enabled());
+  }
+  rclcpp::shutdown();
+}

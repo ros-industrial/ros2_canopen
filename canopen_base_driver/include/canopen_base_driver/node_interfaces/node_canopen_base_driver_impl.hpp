@@ -304,6 +304,7 @@ void NodeCanopenBaseDriver<NODETYPE>::add_to_master()
   {
     std::scoped_lock<std::mutex> lock(this->driver_mutex_);
     this->lely_driver_ = f.get();
+    this->lely_driver_->set_pdo_output_enabled(this->pdo_output_enabled_.load());
     this->driver_ = std::static_pointer_cast<lely::canopen::BasicDriver>(this->lely_driver_);
   }
   if (!this->lely_driver_->IsReady())
