@@ -252,19 +252,21 @@ TEST_F(CanopenProxyControllerTest, pdo_data_keeps_int32_bits)
   ASSERT_TRUE(state_itfs_[2]->set_value(-1000.0));
   rclcpp::Node sub_node("test_rpdo_subscription_node");
   auto subscription = sub_node.create_subscription<ControllerCommandMsg>(
-    "/test_canopen_ros2_controllers/rpdo", 10, [](const ControllerCommandMsg::SharedPtr) {});
+    "/test_canopen_ros2_controllers/rpdo", 10, [](ControllerCommandMsg::ConstSharedPtr) {});
   rclcpp::WaitSet wait_set;
   wait_set.add_subscription(subscription);
-  bool received = false;
-  for (int i = 0; i < 50 && !received; ++i)
-  {
-    controller_->update(rclcpp::Time(0), rclcpp::Duration::from_seconds(0.01));
-    received = wait_set.wait(std::chrono::milliseconds(10)).kind() == rclcpp::WaitResultKind::Ready;
-  }
-  ASSERT_TRUE(received);
+  // on_configure publishes an initial message with data 0 from the publisher thread;
+  // it can still arrive here, so take messages until the one from update() is there
   ControllerCommandMsg rpdo;
   rclcpp::MessageInfo info;
-  ASSERT_TRUE(subscription->take(rpdo, info));
+  for (int i = 0; i < 50 && rpdo.data != 0xFFFFFC18u; ++i)
+  {
+    controller_->update(rclcpp::Time(0), rclcpp::Duration::from_seconds(0.01));
+    if (wait_set.wait(std::chrono::milliseconds(10)).kind() == rclcpp::WaitResultKind::Ready)
+    {
+      subscription->take(rpdo, info);
+    }
+  }
   EXPECT_EQ(rpdo.data, 0xFFFFFC18u);
 
   // TPDO: CanopenSystem encodes tpdo/data as int32_t
