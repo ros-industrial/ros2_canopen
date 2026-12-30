@@ -1,7 +1,9 @@
 FROM ros:rolling-ros-core
 
 
+# The ROS packages in the base image can be older than the ones rosdep installs
 RUN apt-get update \
+    && apt-get install -y --only-upgrade "ros-${ROS_DISTRO}-*" \
     && apt-get install -y \
         python3-rosdep \
         python3-argcomplete \
