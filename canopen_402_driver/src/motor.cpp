@@ -35,8 +35,18 @@ bool Motor402::isModeSupported(uint16_t mode)
 
 bool Motor402::enterModeAndWait(uint16_t mode)
 {
-  bool okay = mode != MotorBase::Homing && switchMode(mode);
-  return okay;
+  if (mode == MotorBase::Homing) return false;
+
+  {
+    std::scoped_lock lock(mode_mutex_);
+    if (selected_mode_ && selected_mode_->mode_id_ == mode)
+    {
+      // A repeated request must not restart the mode and clear its target.
+      // The drive can report a different mode after disable (0x6061).
+      return mode_id_ == mode;
+    }
+  }
+  return switchMode(mode);
 }
 
 uint16_t Motor402::getMode()
