@@ -7,10 +7,16 @@ on:
     branches: [ master ]
     paths:
       - 'canopen/**'
+      - '*/include/**' # API reference
       - '.github/workflows/rolling_documentation.yml'
+    tags: [ '[0-9]+.[0-9]+.[0-9]+' ]
 
-  # Allows you to run this workflow manually from the Actions tab
+  # Allows you to run this workflow manually from the Actions tab. Builds all releases again.
   workflow_dispatch:
+
+# Runs push to the same branch (gh-pages), so only one may run at a time
+concurrency:
+  group: documentation
 
 # A workflow run is made up of one or more jobs that can run sequentially or in parallel
 jobs:
@@ -18,15 +24,14 @@ jobs:
   build_documentation:
     # The type of runner that the job will run on
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        ROS_DISTRO: [rolling, jazzy, kilted, lyrical]
 
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
       # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
       - uses: actions/checkout@v7
+        with:
+          ref: master # also when a release tag starts the workflow
+          fetch-depth: 0 # the releases are built from their tags
 
       - name: Install dependencies
         run: |
@@ -38,25 +43,14 @@ jobs:
             pip install breathe
             pip install exhale
 
-      - name: Build doxygen
-        run: |
-            cd ./canopen/doxygen/
-            doxygen
-            cd ../..
-
       - name: Build documentation
         run: |
-            cd ./canopen/sphinx/
-            make html
-            cd ../..
+            git clone https://github.com/ros-industrial/ros2_canopen.git --branch gh-pages --single-branch gh-pages
+            if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then rm -rf gh-pages/manual/[0-9]* gh-pages/api/[0-9]*; fi
+            python3 canopen/sphinx/build_versions.py gh-pages
 
       - name: Create commit
         run: |
-            git clone https://github.com/ros-industrial/ros2_canopen.git --branch gh-pages --single-branch gh-pages
-            mkdir -p gh-pages/manual/${{ matrix.ROS_DISTRO }}/
-            mkdir -p gh-pages/api/${{ matrix.ROS_DISTRO }}/
-            cp -r ./canopen/sphinx/_build/html/* gh-pages/manual/${{ matrix.ROS_DISTRO }}/
-            cp -r ./canopen/doxygen/_build/html/* gh-pages/api/${{ matrix.ROS_DISTRO }}/
             cd gh-pages
             git config --local user.email "action@github.com"
             git config --local user.name "GitHub Action"

@@ -1,0 +1,11 @@
+{# Fills the version menu slot of sphinx_rtd_theme. The entries come from the shared versions.js,
+   so the pages of old releases list new ones, too. #}
+<div class="rst-versions" data-toggle="rst-versions" role="note" aria-label="Versions">
+  <span class="rst-current-version" data-toggle="rst-current-version">
+    <span class="fa fa-book"> Other Versions</span>
+    v: {{ release }}
+    <span class="fa fa-caret-down"></span>
+  </span>
+  <div class="rst-other-versions" id="other-versions"></div>
+  <script src="{{ pathto('../versions.js', 1) }}"></script>
+</div>
