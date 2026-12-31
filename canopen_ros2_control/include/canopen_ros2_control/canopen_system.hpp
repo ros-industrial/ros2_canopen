@@ -432,6 +432,13 @@ struct CanopenNodeData
   }
 };
 
+// Logs "Heartbeat lost from node(s) [...], <action>." and returns true if a driver's heartbeat
+// timed out. With reset, clears the reported timeouts and only returns true for drivers whose
+// heartbeat is still missing.
+bool heartbeat_missing(
+  const std::map<uint16_t, std::shared_ptr<ros2_canopen::CanopenDriverInterface>> & drivers,
+  const rclcpp::Logger & logger, const char * action, bool reset = false);
+
 class CanopenSystem : public hardware_interface::SystemInterface
 {
 public:
@@ -500,6 +507,9 @@ protected:
   void clean();
   // stores an EMCY in the node's emcy/* state interfaces and logs it; runs on driver threads
   void on_emcy(const ros2_canopen::COEmcy & emcy, uint8_t node_id);
+
+  // Hardware parameter deactivate_on_heartbeat_timeout (default false).
+  bool deactivate_on_heartbeat_timeout_ = false;
 
 private:
   virtual void initDeviceContainer();

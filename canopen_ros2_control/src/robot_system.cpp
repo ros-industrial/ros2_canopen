@@ -15,9 +15,11 @@
 // limitations under the License.
 
 #include "canopen_ros2_control/robot_system.hpp"
+#include <hardware_interface/lexical_casts.hpp>
 #include <hardware_interface/types/hardware_interface_type_values.hpp>
 #include <stdexcept>
 #include <string>
+#include "canopen_ros2_control/canopen_system.hpp"
 
 using namespace canopen_ros2_control;
 
@@ -86,6 +88,18 @@ hardware_interface::CallbackReturn RobotSystem::on_init(
   RCLCPP_INFO(
     robot_system_logger, "'%s' has can interface: '%s'", info_.name.c_str(),
     can_interface_.c_str());
+
+  const auto param = info_.hardware_parameters.find("deactivate_on_heartbeat_timeout");
+  try
+  {
+    deactivate_on_heartbeat_timeout_ =
+      param != info_.hardware_parameters.end() && hardware_interface::parse_bool(param->second);
+  }
+  catch (const std::exception & e)
+  {
+    RCLCPP_ERROR(robot_system_logger, "deactivate_on_heartbeat_timeout: %s", e.what());
+    return CallbackReturn::ERROR;
+  }
 
   ros2_canopen::ConfigurationManager config(bus_config_);
   config.init_config();
@@ -171,6 +185,14 @@ hardware_interface::CallbackReturn RobotSystem::on_configure(
 hardware_interface::CallbackReturn RobotSystem::on_activate(
   const rclcpp_lifecycle::State & previous_state)
 {
+  // Refuse while a device is gone, so activation can simply be retried. Otherwise clear
+  // the timeouts that deactivated the system.
+  if (
+    deactivate_on_heartbeat_timeout_ &&
+    heartbeat_missing(drivers_, robot_system_logger, "not activating", true))
+  {
+    return CallbackReturn::FAILURE;
+  }
   for (auto & data : robot_motor_data_)
   {
     if (!data.driver->init_motor(data.channel))
@@ -184,15 +206,33 @@ hardware_interface::CallbackReturn RobotSystem::on_activate(
 hardware_interface::CallbackReturn RobotSystem::on_deactivate(
   const rclcpp_lifecycle::State & previous_state)
 {
+  // Halt every drive, even if halting an earlier one failed.
+  bool halted = true;
   for (auto & data : robot_motor_data_)
   {
-    if (!data.driver->halt_motor(data.channel))
+    if (!data.driver)
     {
-      RCLCPP_ERROR(robot_system_logger, "Failed to deactivate '%s'", data.joint_name.c_str());
-      return CallbackReturn::FAILURE;
+      RCLCPP_ERROR(robot_system_logger, "No driver for '%s'", data.joint_name.c_str());
+      halted = false;
+      continue;
     }
+    if (data.driver->halt_motor(data.channel))
+    {
+      continue;
+    }
+    // halt_motor() refuses a drive in Fault; its own fault reaction stops it.
+    const auto state = data.driver->get_state(data.channel);
+    if (
+      state == ros2_canopen::State402::Fault ||
+      state == ros2_canopen::State402::Fault_Reaction_Active)
+    {
+      RCLCPP_WARN(robot_system_logger, "'%s' is in fault, not halted", data.joint_name.c_str());
+      continue;
+    }
+    RCLCPP_ERROR(robot_system_logger, "Failed to deactivate '%s'", data.joint_name.c_str());
+    halted = false;
   }
-  return CallbackReturn::SUCCESS;
+  return halted ? CallbackReturn::SUCCESS : CallbackReturn::FAILURE;
 }
 hardware_interface::CallbackReturn RobotSystem::on_cleanup(
   const rclcpp_lifecycle::State & previous_state)
@@ -256,6 +296,14 @@ hardware_interface::return_type RobotSystem::write(
   {
     *binding.value = get_command(binding.description.get_name());
   }
+  // A device whose heartbeat timed out cannot be commanded. DEACTIVATE makes the
+  // controller_manager stop the controllers using this system and move it to inactive.
+  if (
+    deactivate_on_heartbeat_timeout_ &&
+    heartbeat_missing(drivers_, robot_system_logger, "deactivating"))
+  {
+    return hardware_interface::return_type::DEACTIVATE;
+  }
   for (canopen_ros2_control::Cia402Data & data : robot_motor_data_)
   {
     data.write_target();
@@ -318,20 +366,20 @@ void RobotSystem::initDeviceContainer()
     this->can_interface_, this->master_config_, this->bus_config_, this->master_bin_);
 
   // Get all registered drivers.
-  auto drivers = device_container_->get_registered_drivers();
+  drivers_ = device_container_->get_registered_drivers();
 
   // Iterate over all drivers and allocate them to the correct joint.
   for (auto & data : robot_motor_data_)
   {
     // Find correct driver for joint via node id.
     auto driver = std::find_if(
-      drivers.begin(), drivers.end(),
+      drivers_.begin(), drivers_.end(),
       [&data](const std::pair<int, std::shared_ptr<ros2_canopen::CanopenDriverInterface>> & driver)
       { return driver.first == data.node_id; });
 
     // read()/write() dereference data.driver; fail configure instead of crashing later.
     if (
-      driver == drivers.end() ||
+      driver == drivers_.end() ||
       device_container_->get_driver_type(driver->first) != "ros2_canopen::Cia402Driver")
     {
       throw std::runtime_error(
@@ -362,6 +410,7 @@ void RobotSystem::clean()
     spin_thread_->join();
   }
 
+  drivers_.clear();
   device_container_.reset();
   executor_.reset();
 

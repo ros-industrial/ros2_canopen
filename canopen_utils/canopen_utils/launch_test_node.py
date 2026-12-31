@@ -192,7 +192,10 @@ class LaunchTestNode(Node):
         active = set()
         while time.monotonic() < deadline:
             response = self.call(
-                "/controller_manager/list_controllers", ListControllers, ListControllers.Request()
+                "/controller_manager/list_controllers",
+                ListControllers,
+                ListControllers.Request(),
+                timeout,
             )
             active = {c.name for c in response.controller if c.state == "active"}
             if set(names) <= active:
