@@ -27,7 +27,7 @@ import rclpy
 from rclpy.node import Node
 from canopen_utils.launch_test_node import LaunchTestNode
 from canopen_interfaces.srv import CORead, COWrite, COReadID, COWriteID
-from canopen_interfaces.msg import COData
+from canopen_interfaces.msg import COData, CODataArray
 from std_srvs.srv import Trigger
 import unittest
 
@@ -243,7 +243,8 @@ class TestPDO(unittest.TestCase):
         pub_msg.data = 200
         thread = threading.Thread(
             target=self.node.subscribe_and_wait_for_message,
-            args=["/test_ns/proxy_device_1/rpdo", COData, pub_msg],
+            args=["/test_ns/proxy_device_1/rpdo", CODataArray, pub_msg],
+            kwargs={"matches": lambda rec_msg: pub_msg in rec_msg.data},
         )
         thread.start()
         self.node.publish_message("/test_ns/proxy_device_1/tpdo", COData, msg)

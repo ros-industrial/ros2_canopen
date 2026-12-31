@@ -16,6 +16,7 @@
 #define NODE_CANOPEN_PROXY_DRIVER
 
 #include "canopen_base_driver/node_interfaces/node_canopen_base_driver.hpp"
+#include "canopen_interfaces/msg/co_data_array.hpp"
 namespace ros2_canopen
 {
 namespace node_interfaces
@@ -31,7 +32,8 @@ class NodeCanopenProxyDriver : public NodeCanopenBaseDriver<NODETYPE>
 
 protected:
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr nmt_state_publisher;
-  rclcpp::Publisher<canopen_interfaces::msg::COData>::SharedPtr rpdo_publisher;
+  rclcpp::Publisher<canopen_interfaces::msg::CODataArray>::SharedPtr rpdo_publisher;
+  canopen_interfaces::msg::CODataArray rpdo_message_;  ///< Objects received in this poll cycle.
   rclcpp::Subscription<canopen_interfaces::msg::COData>::SharedPtr tpdo_subscriber;
   rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr nmt_state_reset_service;
   rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr nmt_state_start_service;
@@ -42,6 +44,8 @@ protected:
 
   virtual void on_nmt(canopen::NmtState nmt_state) override;
   virtual void on_rpdo(COData data) override;
+  /// Drains the queues and publishes the objects of this cycle as one message.
+  virtual void poll_timer_callback() override;
   virtual void on_tpdo(const canopen_interfaces::msg::COData::SharedPtr msg);
   virtual void diagnostic_callback(diagnostic_updater::DiagnosticStatusWrapper & stat) override;
 

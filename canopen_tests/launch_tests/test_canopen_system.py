@@ -20,7 +20,7 @@ import launch
 import launch_testing
 import pytest
 from ament_index_python import get_package_share_directory
-from canopen_interfaces.msg import COData
+from canopen_interfaces.msg import COData, CODataArray
 from canopen_utils.launch_test_node import LaunchTestCase
 from launch import LaunchDescription
 from launch.actions import IncludeLaunchDescription
@@ -83,8 +83,8 @@ class TestCanopenSystem(LaunchTestCase):
         try:
             msg = self.node.wait_for_message(
                 "/proxy_device_1/rpdo",
-                COData,
-                lambda m: m.index == 0x4001 and m.data == data,
+                CODataArray,
+                lambda m: any(d.index == 0x4001 and d.data == data for d in m.data),
                 timeout=15.0,
                 on_tick=lambda: publisher.publish(COData(index=0x4000, subindex=0, data=data)),
             )

@@ -41,7 +41,7 @@ void NodeCanopenProxyDriver<rclcpp::Node>::init(bool called_from_base)
     std::string(this->node_->get_name()).append("/tpdo").c_str(), 10,
     std::bind(&NodeCanopenProxyDriver<rclcpp::Node>::on_tpdo, this, std::placeholders::_1));
 
-  rpdo_publisher = this->node_->create_publisher<canopen_interfaces::msg::COData>(
+  rpdo_publisher = this->node_->create_publisher<canopen_interfaces::msg::CODataArray>(
     std::string(this->node_->get_name()).append("/rpdo").c_str(), 10);
 
   nmt_state_reset_service = this->node_->create_service<std_srvs::srv::Trigger>(
@@ -80,7 +80,7 @@ void NodeCanopenProxyDriver<rclcpp_lifecycle::LifecycleNode>::init(bool called_f
       &NodeCanopenProxyDriver<rclcpp_lifecycle::LifecycleNode>::on_tpdo, this,
       std::placeholders::_1));
 
-  rpdo_publisher = this->node_->create_publisher<canopen_interfaces::msg::COData>(
+  rpdo_publisher = this->node_->create_publisher<canopen_interfaces::msg::CODataArray>(
     std::string(this->node_->get_name()).append("/rpdo").c_str(), 10);
 
   nmt_state_reset_service = this->node_->create_service<std_srvs::srv::Trigger>(
@@ -106,6 +106,17 @@ void NodeCanopenProxyDriver<rclcpp_lifecycle::LifecycleNode>::init(bool called_f
     std::bind(
       &NodeCanopenProxyDriver<rclcpp_lifecycle::LifecycleNode>::on_sdo_write, this,
       std::placeholders::_1, std::placeholders::_2));
+}
+
+template <class NODETYPE>
+void NodeCanopenProxyDriver<NODETYPE>::poll_timer_callback()
+{
+  NodeCanopenBaseDriver<NODETYPE>::poll_timer_callback();
+  if (!rpdo_message_.data.empty())
+  {
+    rpdo_publisher->publish(rpdo_message_);
+    rpdo_message_.data.clear();
+  }
 }
 
 template <class NODETYPE>
@@ -203,7 +214,7 @@ void NodeCanopenProxyDriver<NODETYPE>::on_rpdo(ros2_canopen::COData d)
     message.index = d.index_;
     message.subindex = d.subindex_;
     message.data = d.data_;
-    rpdo_publisher->publish(message);
+    rpdo_message_.data.push_back(message);
   }
 }
 
@@ -264,7 +275,7 @@ bool NodeCanopenProxyDriver<NODETYPE>::sdo_read(ros2_canopen::COData & data)
 {
   if (this->activated_.load())
   {
-    RCLCPP_INFO(
+    RCLCPP_DEBUG(
       this->node_->get_logger(), "Slave 0x%X: SDO Read Call index=0x%X subindex=%hhu",
       this->lely_driver_->get_id(), data.index_, data.subindex_);
 
