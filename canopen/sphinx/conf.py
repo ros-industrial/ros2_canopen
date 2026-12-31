@@ -24,16 +24,18 @@
 # add these directories to sys.path here. If the directory is relative to the
 # documentation root, use os.path.abspath to make it absolute, like shown here.
 #
+import os
 from pathlib import Path
 
 # -- Project information -----------------------------------------------------
 
 project = "ros2_canopen"
-copyright = "2022, Christoph Hellmann Santos,  Harshavardhan Deshpande"
+# build_versions.py sets SOURCE_DATE_EPOCH, so %Y is the year of the version
+copyright = "2022-%Y, Christoph Hellmann Santos,  Harshavardhan Deshpande"
 author = "Christoph Hellmann Santos,  Harshavardhan Deshpande"
 
-# The full version, including alpha/beta/rc tags
-release = "0.0.1"
+# Name of the version, set by build_versions.py
+release = os.environ.get("DOCS_VERSION", "master")
 
 
 # -- General configuration ---------------------------------------------------
@@ -90,6 +92,9 @@ exclude_patterns = ["_build", "Thumbs.db", ".DS_Store"]
 # a list of builtin themes.
 #
 html_theme = "sphinx_rtd_theme"
+
+# Search engines should show the latest release, whatever version a page belongs to
+html_baseurl = "https://ros-industrial.github.io/ros2_canopen/manual/latest/"
 
 # Add any paths that contain custom static files (such as style sheets) here,
 # relative to this directory. They are copied after the builtin static files,
