@@ -91,8 +91,8 @@ Publishers
     - String
     - Publishes NMT state on change
   * - ~/rpdo
-    - COData
-    - Publishes received PDO objects on reception
+    - CODataArray
+    - Publishes the PDO objects received in one poll cycle as one message, in arrival order
 
 
 Subscribers

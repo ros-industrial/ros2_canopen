@@ -29,7 +29,7 @@ from lifecycle_msgs.msg import Transition
 from lifecycle_msgs.srv import ChangeState
 import unittest
 from canopen_interfaces.srv import CORead, COWrite
-from canopen_interfaces.msg import COData
+from canopen_interfaces.msg import COData, CODataArray
 
 
 @pytest.mark.rostest
@@ -247,7 +247,8 @@ class TestPDO(unittest.TestCase):
         pub_msg.data = 200
         thread = threading.Thread(
             target=self.node.subscribe_and_wait_for_message,
-            args=["proxy_device_1/rpdo", COData, pub_msg],
+            args=["proxy_device_1/rpdo", CODataArray, pub_msg],
+            kwargs={"matches": lambda rec_msg: pub_msg in rec_msg.data},
         )
         thread.start()
         self.node.publish_message("proxy_device_1/tpdo", COData, msg)

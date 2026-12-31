@@ -98,14 +98,18 @@ class LaunchTestNode(Node):
             process=process, expected_output=expected_output
         )
 
-    def subscribe_and_wait_for_message(self, topic: str, msg_type, msg, timeout: float = 2.5):
+    def subscribe_and_wait_for_message(
+        self, topic: str, msg_type, msg, timeout: float = 2.5, matches=None
+    ):
+        # matches(received) replaces the comparison with msg, e.g. to search in an array
+        matches = matches or (lambda rec_msg: msg == rec_msg)
         condition = Condition()
         self.received = False
 
         def callback(rec_msg):
             with condition:
                 if not self.received:
-                    self.received = msg == rec_msg
+                    self.received = matches(rec_msg)
                 if self.received:
                     condition.notify()
 
