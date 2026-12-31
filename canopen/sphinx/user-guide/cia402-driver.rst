@@ -136,6 +136,12 @@ Additional parameters that can be used in bus.yml for this driver.
   * - supported_drive_modes
     - uint32
     - Overrides the supported drive modes (object 0x6502) instead of reading them from the device. Use this for drives that do not answer SDO requests for 0x6502 or report incorrect values. Uses the 0x6502 bitmask format, e.g. 0x25 for profiled position, profiled velocity and homing. Applies to all channels. Default: read from device.
+  * - mode_services
+    - list of strings
+    - The mode services to create, for example ``[velocity_mode, cyclic_velocity_mode]``. Default: all seven. An empty list or an unknown name fails configure.
+  * - parameter_services
+    - bool
+    - If false, the ROS parameter services of the driver node are not created. Works for every driver. Default: true.
   * - num_channels
     - int
     - Number of axes of a multi-axis device, 1 to 8 (CiA 402 axes 0 to 7, axis n at 0x6000 + n * 0x800). Default: 1. Other values fail configure.
