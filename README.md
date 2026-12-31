@@ -15,18 +15,21 @@ The stack is currently under development and not yet ready for production use.
 
 ## Documentation
 The documentation consists of two parts: a manual and an api reference.
-The documentation is built for rolling (master), kilted, jazzy, iron and humble and hosted on github pages.
 Older ROS 2 releases are EOL and are not supported anymore.
 
 ***Note:** Master branch works with ROS2 **Lyrical**, **Jazzy**, **Kilted** and **Rolling** distributions. For **Humble** distribution use the `humble` branch.*
 
-### Rolling
-* Manual: https://ros-industrial.github.io/ros2_canopen/manual/rolling/
-* API reference: https://ros-industrial.github.io/ros2_canopen/api/rolling/
+### Rolling, Lyrical and Jazzy (latest release)
+* Manual: https://ros-industrial.github.io/ros2_canopen/manual/latest/
+* API reference: https://ros-industrial.github.io/ros2_canopen/api/latest/
 
 ### Humble
 * Manual: https://ros-industrial.github.io/ros2_canopen/manual/humble/
 * API reference: https://ros-industrial.github.io/ros2_canopen/api/humble/
+
+### `master` branch (not released yet)
+* Manual: https://ros-industrial.github.io/ros2_canopen/manual/master/
+* API reference: https://ros-industrial.github.io/ros2_canopen/api/master/
 
 ## Features
 These are some of the features this stack implements. For further information please refer to the documentation.
