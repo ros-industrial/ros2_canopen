@@ -29,6 +29,11 @@ ExternalProject_Add(upstr_lely_core_libraries    # Name for custom target
   #CONFIGURE step execute autoreconf and configure
   CONFIGURE_COMMAND autoreconf -i <SOURCE_DIR>
   COMMAND <SOURCE_DIR>/configure --prefix=<INSTALL_DIR> --disable-cython --disable-doc --disable-tests --disable-static --disable-diag
+    # Lely would pick "python" first, and RPM builds reject that name in the installed scripts
+    PYTHON=${Python3_EXECUTABLE}
+    # Keeps libtool from writing an rpath into the libraries, which RPM builds on RHEL 10 reject.
+    # They are found through LD_LIBRARY_PATH, like all ROS libraries.
+    LT_SYS_LIBRARY_PATH=<INSTALL_DIR>/lib
   #BUILD STEP default: $(MAKE) for Makefile generators, make otherwise (Ninja in pixi-build)
   #INSTALL STEP only re-runs when the build step did, avoiding needless relinks
   # Stage with DESTDIR and install from there with CMake, so the files are in install_manifest.txt (used by pixi-build)

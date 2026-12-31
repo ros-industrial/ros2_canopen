@@ -26,7 +26,7 @@ index 00df5ca8..01faffc8 100644
          interpreter = em.Interpreter(output=output, globals=params)
          try:
 -            filename = pkg_resources.resource_filename(__name__, "data/" + filename)
-+            filename = files(__name__).joinpath( "data/" + filename)
++            filename = files("dcf2dev").joinpath( "data/" + filename)
              interpreter.file(open(filename))
          finally:
              interpreter.shutdown()
@@ -50,7 +50,7 @@ index f487cfff..3e7dedb8 100644
 -                filename = pkg_resources.resource_filename(
 -                    __name__, "data/master.dcf.em"
 -                )
-+                filename = files(__name__).joinpath("data/master.dcf.em")
++                filename = files("dcfgen").joinpath("data/master.dcf.em")
                  interpreter.file(open(filename))
              finally:
                  interpreter.shutdown()
