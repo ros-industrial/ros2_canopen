@@ -20,6 +20,7 @@
 
 #include <cstdint>
 #include <memory>
+#include "base.hpp"
 #include "canopen_base_driver/lely_driver_bridge.hpp"
 #include "mode_target_helper.hpp"
 
