@@ -140,10 +140,12 @@ protected:
   }
   void spin_until(const std::function<bool()> & done)
   {
+    rclcpp::executors::SingleThreadedExecutor executor;
+    executor.add_node(node_);
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
     while (!done() && std::chrono::steady_clock::now() < deadline)
     {
-      rclcpp::spin_some(node_);
+      executor.spin_some();
       std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }
     ASSERT_TRUE(done());
