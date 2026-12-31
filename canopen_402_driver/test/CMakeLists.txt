@@ -31,3 +31,16 @@ target_link_libraries(test_driver_component
   rclcpp_lifecycle::rclcpp_lifecycle
   sensor_msgs::sensor_msgs_library
 )
+
+ament_add_gtest(test_mode_switch_lock
+test_mode_switch_lock.cpp
+)
+target_link_libraries(test_mode_switch_lock
+  node_canopen_cia402_driver
+  canopen_base_driver::lely_driver_bridge
+)
+file(COPY
+  ${CMAKE_CURRENT_SOURCE_DIR}/master.dcf
+  ${CMAKE_CURRENT_SOURCE_DIR}/mapped_status.eds
+  DESTINATION ${CMAKE_CURRENT_BINARY_DIR}
+)

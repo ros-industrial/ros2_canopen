@@ -1,0 +1,150 @@
+[DeviceInfo]
+VendorName=Test
+VendorNumber=0
+ProductName=Mapped status
+ProductNumber=0
+RevisionNumber=0
+BaudRate_250=1
+BaudRate_1000=1
+SimpleBootUpMaster=0
+SimpleBootUpSlave=1
+Granularity=8
+DynamicChannelsSupported=0
+GroupMessaging=0
+NrOfRxPDO=0
+NrOfTxPDO=1
+LSS_Supported=0
+
+[MandatoryObjects]
+SupportedObjects=3
+1=0x1000
+2=0x1001
+3=0x1018
+
+[OptionalObjects]
+SupportedObjects=6
+1=0x6040
+2=0x6041
+3=0x6060
+4=0x6061
+5=0x1800
+6=0x1A00
+
+[1000]
+ParameterName=Device type
+ObjectType=0x07
+DataType=0x0007
+AccessType=ro
+DefaultValue=0x00020192
+PDOMapping=0
+
+[1001]
+ParameterName=Error register
+ObjectType=0x07
+DataType=0x0005
+AccessType=ro
+DefaultValue=0
+PDOMapping=0
+
+[1018]
+ParameterName=Identity object
+ObjectType=0x09
+SubNumber=2
+
+[1018sub0]
+ParameterName=Highest sub-index supported
+ObjectType=0x07
+DataType=0x0005
+AccessType=const
+DefaultValue=1
+
+[1018sub1]
+ParameterName=Vendor-ID
+ObjectType=0x07
+DataType=0x0007
+AccessType=ro
+DefaultValue=0
+
+[1800]
+ParameterName=TPDO communication parameter
+ObjectType=0x09
+SubNumber=3
+
+[1800sub0]
+ParameterName=Highest sub-index supported
+ObjectType=0x07
+DataType=0x0005
+AccessType=const
+DefaultValue=2
+
+[1800sub1]
+ParameterName=COB-ID used by TPDO
+ObjectType=0x07
+DataType=0x0007
+AccessType=rw
+DefaultValue=0x00000182
+
+[1800sub2]
+ParameterName=Transmission type
+ObjectType=0x07
+DataType=0x0005
+AccessType=rw
+DefaultValue=1
+
+[1A00]
+ParameterName=TPDO mapping parameter
+ObjectType=0x09
+SubNumber=3
+
+[1A00sub0]
+ParameterName=Highest sub-index supported
+ObjectType=0x07
+DataType=0x0005
+AccessType=const
+DefaultValue=2
+
+[1A00sub1]
+ParameterName=Status word
+ObjectType=0x07
+DataType=0x0007
+AccessType=rw
+DefaultValue=0x60410010
+
+[1A00sub2]
+ParameterName=Mode display
+ObjectType=0x07
+DataType=0x0007
+AccessType=rw
+DefaultValue=0x60610008
+
+[6040]
+ParameterName=Control word
+ObjectType=0x07
+DataType=0x0006
+AccessType=rww
+DefaultValue=0
+PDOMapping=1
+
+[6041]
+ParameterName=Status word
+ObjectType=0x07
+DataType=0x0006
+AccessType=ro
+DefaultValue=0
+PDOMapping=1
+
+[6060]
+ParameterName=Modes of operation
+ObjectType=0x07
+DataType=0x0002
+AccessType=rw
+DefaultValue=0
+PDOMapping=0
+
+[6061]
+ParameterName=Modes of operation display
+ObjectType=0x07
+DataType=0x0002
+AccessType=ro
+DefaultValue=0
+PDOMapping=1
