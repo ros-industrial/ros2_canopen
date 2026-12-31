@@ -357,7 +357,12 @@ bool DeviceContainer::load_drivers()
         return false;
       }
       add_node_to_executor(registered_drivers_[node_id.value()]->get_node_base_interface());
-      registered_drivers_[node_id.value()]->init();
+      auto driver = registered_drivers_[node_id.value()];
+      if (auto driver_interface = driver->get_node_canopen_driver_interface())
+      {
+        driver_interface->set_pdo_output_enabled(initial_pdo_output_enabled_);
+      }
+      driver->init();
     }
   }
   return true;

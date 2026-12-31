@@ -83,6 +83,8 @@ if(BUILD_TESTING)
       hardware_interface::hardware_interface
       ros2_control_test_assets::ros2_control_test_assets)
   endforeach()
+  target_include_directories(test_canopen_system PRIVATE include)
+  target_link_libraries(test_canopen_system canopen_ros2_control)
 
   find_package(ament_cmake_gtest REQUIRED)
   ament_add_gtest(test_configure_failure test/test_configure_failure.cpp)

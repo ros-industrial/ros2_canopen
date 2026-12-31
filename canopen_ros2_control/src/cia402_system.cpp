@@ -279,6 +279,7 @@ hardware_interface::return_type Cia402System::write(
   const rclcpp::Time & time, const rclcpp::Duration & period)
 {
   fetch_commands();
+  applyPdoGate();
   auto drivers = device_container_->get_registered_drivers();
 
   // Process NMT commands per node (not per channel)

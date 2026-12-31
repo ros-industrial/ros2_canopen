@@ -28,6 +28,8 @@
 #include <string>
 #include <vector>
 
+#include "canopen_ros2_control/canopen_system.hpp"
+#include "hardware_interface/component_parser.hpp"
 #include "hardware_interface/resource_manager.hpp"
 #include "ros2_control_test_assets/descriptions.hpp"
 
@@ -114,4 +116,85 @@ TEST_F(TestCanopenSystem, destroy_without_configure)
 {
   auto rm = load();
   EXPECT_NO_THROW(rm.reset());
+}
+
+namespace
+{
+class GateSystem : public canopen_ros2_control::CanopenSystem
+{
+public:
+  using CanopenSystem::pdo_output_enabled_;
+  using CanopenSystem::updatePdoGate;
+
+  // the URDF always declares the gpio 'drive_output'
+  bool init(const std::string & hardware_parameters)
+  {
+    const std::string system = R"(
+      <ros2_control name="CanopenSystem" type="system">
+        <hardware>
+          <plugin>canopen_ros2_control/CanopenSystem</plugin>)" +
+                               hardware_parameters + R"(
+        </hardware>
+        <gpio name="drive_output">
+          <command_interface name="enable"/>
+        </gpio>
+      </ros2_control>
+    )";
+    hardware_interface::HardwareComponentInterfaceParams params;
+    params.hardware_info =
+      hardware_interface::parse_control_resources_from_urdf(
+        ros2_control_test_assets::urdf_head + system + ros2_control_test_assets::urdf_tail)
+        .front();
+    if (on_init(params) != hardware_interface::CallbackReturn::SUCCESS)
+    {
+      return false;
+    }
+    command_handles_ = on_export_command_interfaces();
+    return true;
+  }
+
+  size_t command_count() const { return command_handles_.size(); }
+  void command_gate(double value) { set_command("drive_output/enable", value); }
+
+private:
+  std::vector<hardware_interface::CommandInterface::SharedPtr> command_handles_;
+};
+
+const char kGateParameter[] = R"(<param name="pdo_gate_interface">drive_output/enable</param>)";
+}  // namespace
+
+TEST(TestPdoGate, stays_closed_until_a_controller_opens_it)
+{
+  GateSystem system;
+  ASSERT_TRUE(system.init(kGateParameter));
+  EXPECT_EQ(system.command_count(), 1u);
+
+  EXPECT_FALSE(system.updatePdoGate());
+  EXPECT_FALSE(system.pdo_output_enabled_);
+
+  system.command_gate(1.0);
+  EXPECT_TRUE(system.updatePdoGate());
+  EXPECT_TRUE(system.pdo_output_enabled_);
+  EXPECT_FALSE(system.updatePdoGate());
+
+  system.command_gate(0.0);
+  EXPECT_TRUE(system.updatePdoGate());
+  EXPECT_FALSE(system.pdo_output_enabled_);
+}
+
+TEST(TestPdoGate, output_stays_open_without_the_parameter)
+{
+  GateSystem system;
+  ASSERT_TRUE(system.init(""));
+
+  system.command_gate(0.0);
+  EXPECT_FALSE(system.updatePdoGate());
+  EXPECT_TRUE(system.pdo_output_enabled_);
+}
+
+// A typo must not leave the output open.
+TEST(TestPdoGate, unknown_interface_fails_init)
+{
+  GateSystem system;
+  EXPECT_FALSE(system.init(R"(<param name="pdo_gate_interface">drive_output/enabled</param>)"));
 }

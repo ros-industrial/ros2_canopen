@@ -33,6 +33,15 @@ hardware_interface::CallbackReturn RobotSystem::on_init(
   robot_system_logger = rclcpp::get_logger(info_.name + "_interface");
   RCLCPP_INFO(robot_system_logger, "Registering hardware interface '%s'", info_.name.c_str());
 
+  // on_activate() initializes the motors, which needs an open PDO output.
+  if (!info_.hardware_parameters["pdo_gate_interface"].empty())
+  {
+    RCLCPP_ERROR(
+      robot_system_logger, "'%s': pdo_gate_interface is not supported by RobotSystem.",
+      info_.name.c_str());
+    return CallbackReturn::ERROR;
+  }
+
   // Check bus config is specified.
   if (info_.hardware_parameters.find("bus_config") == info_.hardware_parameters.end())
   {
