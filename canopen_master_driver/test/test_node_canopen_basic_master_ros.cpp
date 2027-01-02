@@ -12,6 +12,7 @@
 //    See the License for the specific language governing permissions and
 //    limitations under the License.
 
+#include <chrono>
 #include <memory>
 #include <rclcpp/executors.hpp>
 #include <thread>
@@ -28,6 +29,11 @@ TEST(NodeCanopenBasicMaster, test_good_sequence_advanced)
   auto exec = std::make_shared<rclcpp::executors::SingleThreadedExecutor>();
   exec->add_node(node->get_node_base_interface());
   std::thread spinner = std::thread([exec] { exec->spin(); });
+  // A cancel() that comes before spin() has started is lost and join() hangs.
+  while (rclcpp::ok() && !exec->is_spinning())
+  {
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
 
   auto iface =
     static_cast<ros2_canopen::node_interfaces::NodeCanopenMasterInterface *>(interface.get());
@@ -72,6 +78,11 @@ TEST(NodeCanopenBasicLifecycleMaster, test_good_sequence_advanced)
   auto exec = std::make_shared<rclcpp::executors::SingleThreadedExecutor>();
   exec->add_node(node->get_node_base_interface());
   std::thread spinner = std::thread([exec] { exec->spin(); });
+  // A cancel() that comes before spin() has started is lost and join() hangs.
+  while (rclcpp::ok() && !exec->is_spinning())
+  {
+    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+  }
 
   auto iface =
     static_cast<ros2_canopen::node_interfaces::NodeCanopenMasterInterface *>(interface.get());
